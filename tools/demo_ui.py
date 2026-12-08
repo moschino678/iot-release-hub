@@ -317,8 +317,7 @@ def main() -> int:
         "target",
         choices=["prepare", "hub", "updater", "fleet"],
         help=(
-            "UI to open: hub (Dashboard), updater (Site Updater), "
-            "fleet (Static HTML), or prepare"
+            "UI to open: hub (Dashboard), updater (Site Updater), fleet (Static HTML), or prepare"
         ),
     )
     parser.add_argument("--port", type=int, default=8080, help="Port for Hub server (default 8080)")

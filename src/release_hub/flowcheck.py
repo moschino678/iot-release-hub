@@ -207,21 +207,24 @@ def check_flows(
                             "approved python_plus_shim.py"
                         )
                 else:
-                    # Without explicit shim file, enforce thin shim rule (max 3 import/call lines,
-                    # no def/class/open/exec/eval/subprocess)
                     lines = actual_code.split("\n") if actual_code else []
                     forbidden_tokens = (
-                        "def ",
                         "class ",
                         "import os",
                         "subprocess",
                         "eval(",
                         "exec(",
                     )
+                    non_handler_defs = [
+                        ln
+                        for ln in lines
+                        if ln.startswith("def ") and not ln.startswith("def handle_request(")
+                    ]
                     if (
                         not lines
-                        or len(lines) > 4
+                        or len(lines) > 6
                         or ".handlers import" not in actual_code
+                        or non_handler_defs
                         or any(tok in actual_code for tok in forbidden_tokens)
                     ):
                         violations.append(

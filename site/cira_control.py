@@ -69,23 +69,64 @@ def roscore_running(host: str = "127.0.0.1", port: int = 11311) -> bool:
         return False
 
 
-def start_roscore(cira_dir: Path, timeout: float = 20.0) -> None:
-    """Start roscore if not already listening and wait until port 11311 is ready."""
+def ros_env(base: dict[str, str] | None = None) -> dict[str, str]:
+    """Environment mirroring CiRA's own ciracore.bat: pin ROS master to loopback."""
+    merged = dict(base if base is not None else os.environ)
+    merged.pop("PYTHONUTF8", None)
+    merged["ROS_MASTER_URI"] = "http://127.0.0.1:11311/"
+    merged["ROS_IP"] = "127.0.0.1"
+    merged["ROS_HOSTNAME"] = "127.0.0.1"
+    if os.name == "nt":
+        ros_dir = Path(r"C:\opt\ros\melodic\x64")
+        if ros_dir.is_dir():
+            merged["PYTHONHOME"] = str(ros_dir)
+            merged["PYTHONPATH"] = str(ros_dir / "lib" / "site-packages")
+            merged["ROS_ROOT"] = str(ros_dir / "share" / "ros")
+            merged["ROS_ETC_DIR"] = str(ros_dir / "etc" / "ros")
+            merged["ROS_PACKAGE_PATH"] = str(ros_dir / "share")
+            ros_paths = ";".join(
+                [
+                    str(ros_dir),
+                    str(ros_dir / "bin"),
+                    str(ros_dir / "lib"),
+                    str(ros_dir / "tools" / "vcpkg" / "installed" / "x64-windows" / "bin"),
+                ]
+            )
+            merged["PATH"] = f"{ros_paths};{merged.get('PATH', '')}"
+    return merged
+
+
+def _detached_flags() -> int:
+    if os.name != "nt":
+        return 0
+    return subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP  # type: ignore[attr-defined]
+
+
+def start_roscore(cira_dir: Path, timeout: float = 30.0) -> None:
+    """Start ROS master if not already listening and wait until port 11311 is ready."""
     if roscore_running():
         return
     if os.name == "nt":
-        roscore_cmd = [str(cira_dir / "exec" / "roscore.bat")]
+        ros_py = Path(r"C:\opt\ros\melodic\x64\python.exe")
+        rosmaster_script = Path(r"C:\opt\ros\melodic\x64\bin\rosmaster")
+        roscore_bat = cira_dir / "exec" / "roscore.bat"
+        if ros_py.is_file() and rosmaster_script.is_file():
+            roscore_cmd = [str(ros_py), str(rosmaster_script), "--core", "-p", "11311"]
+        elif roscore_bat.is_file():
+            roscore_cmd = ["cmd.exe", "/c", str(roscore_bat)]
+        else:
+            raise SiteError("E-START", f"roscore launcher not found in {cira_dir / 'exec'}")
     else:
         roscore_cmd = ["roscore"]
-
-    if os.name == "nt" and not Path(roscore_cmd[0]).is_file():
-        raise SiteError("E-START", f"roscore launcher not found: {roscore_cmd[0]}")
 
     try:
         subprocess.Popen(
             roscore_cmd,
+            env=ros_env(),
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            creationflags=_detached_flags(),
         )
     except OSError as exc:
         raise SiteError("E-START", f"Failed to launch roscore: {exc}") from exc
@@ -103,7 +144,7 @@ def start(cira_dir: Path, flow: Path, env: dict[str, str] | None = None) -> None
     if not flow.is_file():
         raise SiteError("E-START", f"Flow file does not exist: {flow}")
 
-    merged_env = dict(os.environ)
+    merged_env = ros_env()
     if env:
         merged_env.update(env)
 
@@ -111,16 +152,23 @@ def start(cira_dir: Path, flow: Path, env: dict[str, str] | None = None) -> None
         launcher = cira_dir / "exec" / "ciracore_launch.exe"
         if not launcher.is_file():
             raise SiteError("E-START", f"CiRA CORE launcher missing: {launcher}")
-        cmd = [str(launcher), "--file", str(flow)]
+        cmd = [str(launcher), "--file", str(flow.resolve())]
+        work_dir: str | None = str(cira_dir / "exec")
+        spawn_flags = 0
     else:
-        cmd = ["rosrun", "cira_core", "cira_core_run", f"_file:={flow}"]
+        cmd = ["rosrun", "cira_core", "cira_core_run", f"_file:={flow.resolve()}"]
+        work_dir = None
+        spawn_flags = _detached_flags()
 
     try:
         subprocess.Popen(
             cmd,
+            cwd=work_dir,
             env=merged_env,
+            stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
+            creationflags=spawn_flags,
         )
     except OSError as exc:
         raise SiteError("E-START", f"Failed to start CiRA CORE: {exc}") from exc

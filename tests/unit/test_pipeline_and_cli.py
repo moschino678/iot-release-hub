@@ -33,7 +33,7 @@ def test_flow_check_rejects_inline_code_tc_p01(sample_app_repo: Path) -> None:
         check_flows(sample_app_repo / "flows")
     msg = str(exc_info.value)
     assert "main.npj" in msg
-    assert "node-python-main" in msg
+    assert "{9127deef-7a8d-479d-9da6-6ce5587429c8}" in msg
     assert run_cli(["flow", "check", str(sample_app_repo / "flows")]) == 1
 
 

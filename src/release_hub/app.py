@@ -32,28 +32,43 @@ def load_app_config(app_dir: Path) -> dict[str, Any]:
 
 def default_shim_code(pkg_name: str) -> str:
     """Return canonical Python+ box shim code for an application package."""
-    return f"from {pkg_name}.handlers import on_start, process\non_start()\n"
+    return (
+        f"from {pkg_name}.handlers import on_start, process\n"
+        "on_start()\n\n\n"
+        "def handle_request(req):\n"
+        "    payload, img = getReqData(req)\n"
+        "    return makeRespData(process(payload), img)\n"
+    )
 
 
 def build_sample_flow_npj(shim_code: str) -> dict[str, Any]:
-    """Build a valid CiRA CORE double-encoded .npj flow with a compliant Python+ node."""
+    """Build a valid CiRA CORE 1.9.4@260516 .npj flow with a compliant Python+ node."""
     scene_graph = {
         "nodes": [
             {
-                "id": "node-python-main",
+                "id": "{9127deef-7a8d-479d-9da6-6ce5587429c8}",
+                "ngo": {"comment": {"data": "", "show": False}},
                 "position": {"x": 240, "y": 160},
                 "model": {
                     "name": "Python+",
                     "data": {
-                        "python_path": "C:/release-hub/python/python.exe",
+                        "caption": "Python+",
+                        "icon": "",
+                        "python_path": "C:/release-hub/python/Scripts/python.exe",
                         "auto_start": True,
                         "not_use_image": False,
                         "code": shim_code,
+                        "editor_setting": {},
                     },
                 },
             }
         ],
         "connections": [],
+        "scene_data": {
+            "flow_view_pos_x": 65,
+            "flow_view_pos_y": 167,
+            "flow_view_scale": 1.0,
+        },
     }
     return {
         "scene_array": [

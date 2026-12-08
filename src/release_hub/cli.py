@@ -104,7 +104,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_sch.add_argument(
         "--rollback", action="store_true", help="Allow rolling back to older version"
     )
-    p_sch.add_argument("--signing-key", default=None, help="Optional Ed25519 private key hex")
+    p_sch.add_argument("--notes-file", default=None, help="Read UTF-8 notes from file")
+    p_sch.add_argument("--signing-key", default=None, help="Ed25519 private key hex (or @file)")
+    p_sch.add_argument("--key-id", default="primary", help="Key id matching site trusted_keys.json")
 
     # rhub golden eval
     gold_p = sub.add_parser("golden", help="Golden image set evaluation")
@@ -264,6 +266,12 @@ def run_cli(argv: list[str] | None = None) -> int:
                 return 0
             if args.cmd == "publish-channel":
                 app_name = _infer_app_name(args.app, Path(args.app_dir))
+                notes_text = args.notes
+                if args.notes_file:
+                    notes_text = Path(args.notes_file).read_text(encoding="utf-8").strip()
+                sign_hex = args.signing_key
+                if sign_hex and sign_hex.startswith("@"):
+                    sign_hex = Path(sign_hex[1:]).read_text(encoding="utf-8").strip()
                 ch_file = publish_channel(
                     store_dir=store_path,
                     app_name=app_name,
@@ -271,9 +279,10 @@ def run_cli(argv: list[str] | None = None) -> int:
                     version=args.version,
                     published_by=args.published_by,
                     pipeline_run=args.pipeline_run,
-                    notes=args.notes,
+                    notes=notes_text,
                     rollback=bool(args.rollback),
-                    signing_key_hex=args.signing_key,
+                    signing_key_hex=sign_hex,
+                    key_id=args.key_id,
                 )
                 print(f"Published channel '{args.channel}' -> {args.version} ({ch_file})")
                 return 0

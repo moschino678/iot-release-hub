@@ -1,5 +1,10 @@
 {
   "schema": 1,
-  "require_signature": false,
-  "keys": {}
+  "require_signature": true,
+  "keys": {
+    "cira-pipeline-2026": {
+      "public_key": "9666f4ca66ffae0f391db174042d832f780fe0f55f9e19e44f5364eddb405ca1",
+      "expires_at": "2028-12-31T23:59:59Z"
+    }
+  }
 }
