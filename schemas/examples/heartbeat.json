@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "app": "box-inspect",
+  "release": "0.2.0",
+  "package": "0.2.0",
+  "restart_required": false,
+  "started_at": "2026-12-01T02:29:15Z",
+  "updated_at": "2026-12-01T02:30:15Z",
+  "pid": 4820
+}

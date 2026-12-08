@@ -1,0 +1,16 @@
+{
+  "schema": 1,
+  "name": "box-inspect",
+  "version": "0.2.0",
+  "platform": "0.1.0",
+  "cira_core_builds": ["1.9.4@260516"],
+  "python": "3.10",
+  "main_flow": "flows/main.npj",
+  "golden": [
+    {
+      "flow": "flows/golden_detect.npj",
+      "set": "golden/shapes",
+      "min_accuracy": 0.95
+    }
+  ]
+}

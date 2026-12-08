@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://release-hub.internal/schemas/report.schema.json",
+  "title": "Site Execution Report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "report_id",
+    "app",
+    "site",
+    "channel",
+    "action",
+    "result",
+    "current_version",
+    "source",
+    "channel_verified",
+    "restart_required",
+    "started_at",
+    "finished_at",
+    "windows_user"
+  ],
+  "properties": {
+    "schema": { "type": "integer", "const": 1 },
+    "report_id": { "type": "string", "minLength": 1 },
+    "app": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$" },
+    "site": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$" },
+    "channel": { "type": "string", "enum": ["staging", "pilot", "production"] },
+    "action": { "type": "string", "enum": ["install", "rollback", "check"] },
+    "result": {
+      "type": "string",
+      "enum": ["success", "failed", "rolled_back", "cancelled", "interrupted"]
+    },
+    "from_version": { "type": ["string", "null"] },
+    "to_version": { "type": ["string", "null"] },
+    "current_version": { "type": ["string", "null"] },
+    "cira_core_build": { "type": ["string", "null"] },
+    "source": { "type": "string", "enum": ["store", "file", "local"] },
+    "channel_verified": { "type": "boolean" },
+    "restart_required": { "type": "boolean" },
+    "started_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T.*Z$" },
+    "finished_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T.*Z$" },
+    "windows_user": { "type": "string", "minLength": 1 },
+    "failed_step": { "type": ["string", "null"] },
+    "error_code": { "type": ["string", "null"] },
+    "drift": {
+      "type": "array",
+      "items": { "type": "string" }
+    }
+  }
+}

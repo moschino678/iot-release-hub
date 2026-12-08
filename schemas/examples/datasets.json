@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "datasets": [
+    {
+      "name": "box-detect",
+      "version": "3",
+      "purpose": "train",
+      "counts": {
+        "images": 80,
+        "objects": {
+          "box": 96,
+          "ball": 88
+        }
+      },
+      "manifest_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+      "contains_people": false,
+      "retention_until": null,
+      "removed_at": null
+    }
+  ]
+}

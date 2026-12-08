@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://release-hub.internal/schemas/state.schema.json",
+  "title": "Local Release State",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "app", "current", "previous", "updated_at", "in_progress", "history"],
+  "properties": {
+    "schema": { "type": "integer", "const": 1 },
+    "app": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$" },
+    "current": { "type": ["string", "null"] },
+    "previous": { "type": ["string", "null"] },
+    "updated_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T.*Z$" },
+    "in_progress": {
+      "type": ["object", "null"],
+      "additionalProperties": false,
+      "required": ["action", "from_version", "to_version", "step", "started_at"],
+      "properties": {
+        "action": { "type": "string", "enum": ["install", "rollback"] },
+        "from_version": { "type": ["string", "null"] },
+        "to_version": { "type": "string" },
+        "step": { "type": "string" },
+        "started_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T.*Z$" }
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["version", "action", "at"],
+        "properties": {
+          "version": { "type": "string" },
+          "action": { "type": "string" },
+          "at": { "type": "string" }
+        }
+      }
+    }
+  }
+}

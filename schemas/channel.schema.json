@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://release-hub.internal/schemas/channel.schema.json",
+  "title": "Channel Pointer",
+  "description": "additionalProperties is true per NFR-14 so older Updaters tolerate new optional fields.",
+  "type": "object",
+  "additionalProperties": true,
+  "required": [
+    "schema",
+    "app",
+    "channel",
+    "version",
+    "bundle",
+    "sha256",
+    "previous",
+    "published_at",
+    "published_by",
+    "rollback"
+  ],
+  "properties": {
+    "schema": { "type": "integer", "const": 1 },
+    "app": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$" },
+    "channel": { "type": "string", "enum": ["staging", "pilot", "production"] },
+    "version": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
+    "bundle": { "type": "string", "minLength": 1 },
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "previous": {
+      "type": ["string", "null"],
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "published_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T.*Z$" },
+    "published_by": { "type": "string", "minLength": 1 },
+    "pipeline_run": { "type": ["string", "null"] },
+    "notes": { "type": ["string", "null"], "maxLength": 500 },
+    "rollback": { "type": "boolean" },
+    "signature": { "type": ["string", "null"] }
+  }
+}

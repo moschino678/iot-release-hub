@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://release-hub.internal/schemas/datasets.schema.json",
+  "title": "Datasets Registry",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "datasets"],
+  "properties": {
+    "schema": { "type": "integer", "const": 1 },
+    "datasets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "version", "purpose", "counts", "manifest_sha256"],
+        "properties": {
+          "name": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$" },
+          "version": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+          "purpose": { "type": "string", "enum": ["train", "golden"] },
+          "counts": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["images", "objects"],
+            "properties": {
+              "images": { "type": "integer", "minimum": 0 },
+              "objects": {
+                "type": "object",
+                "additionalProperties": { "type": "integer", "minimum": 0 }
+              }
+            }
+          },
+          "manifest_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "contains_people": { "type": "boolean" },
+          "retention_until": { "type": ["string", "null"] },
+          "removed_at": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

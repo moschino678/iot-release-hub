@@ -1,0 +1,1475 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CIRA CORE Architecture & Motion Workflow</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #050811;
+      color: #f1f5f9;
+      font-family: 'Noto Sans Thai', 'Sarabun', 'IBM Plex Sans Thai', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient space canvas background matching reference */
+    .space-bg {
+      background:
+        radial-gradient(circle at 50% 10%, rgba(14, 165, 233, 0.11) 0%, transparent 42%),
+        radial-gradient(circle at 50% 36%, rgba(168, 85, 247, 0.10) 0%, transparent 40%),
+        radial-gradient(circle at 50% 58%, rgba(245, 158, 11, 0.08) 0%, transparent 36%),
+        radial-gradient(circle at 50% 78%, rgba(16, 185, 129, 0.10) 0%, transparent 44%),
+        radial-gradient(circle at 22% 95%, rgba(99, 102, 241, 0.10) 0%, transparent 32%),
+        #050811;
+    }
+
+    /* Artboard stage */
+    .stage-wrapper {
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      padding: 16px 12px 96px;
+      overflow-x: auto;
+    }
+
+    .artboard-scaler {
+      position: relative;
+      transform-origin: top center;
+      transition: width 0.25s ease, height 0.25s ease;
+    }
+
+    .artboard {
+      position: relative;
+      width: 960px;
+      height: 1708px;
+      transform-origin: top left;
+      user-select: none;
+    }
+
+    /* Zone Containers */
+    .zone-box {
+      position: absolute;
+      border-radius: 14px;
+      transition: opacity 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.4s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.4s ease,
+                  transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .zone-cyan {
+      background: linear-gradient(180deg, rgba(14, 165, 233, 0.065) 0%, rgba(8, 22, 42, 0.42) 100%);
+      border: 1.5px solid rgba(56, 189, 248, 0.48);
+      box-shadow: 0 0 28px rgba(14, 165, 233, 0.12), inset 0 0 24px rgba(14, 165, 233, 0.05);
+    }
+
+    .zone-purple {
+      background: linear-gradient(180deg, rgba(168, 85, 247, 0.075) 0%, rgba(24, 12, 44, 0.46) 100%);
+      border: 1.5px solid rgba(192, 132, 252, 0.48);
+      box-shadow: 0 0 30px rgba(168, 85, 247, 0.14), inset 0 0 24px rgba(168, 85, 247, 0.05);
+    }
+
+    .zone-amber {
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.075) 0%, rgba(36, 22, 6, 0.46) 100%);
+      border: 1.5px solid rgba(251, 191, 36, 0.52);
+      box-shadow: 0 0 28px rgba(245, 158, 11, 0.12), inset 0 0 22px rgba(245, 158, 11, 0.05);
+    }
+
+    .zone-emerald {
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.07) 0%, rgba(6, 30, 26, 0.46) 100%);
+      border: 1.5px solid rgba(52, 211, 153, 0.48);
+      box-shadow: 0 0 30px rgba(16, 185, 129, 0.12), inset 0 0 24px rgba(16, 185, 129, 0.05);
+    }
+
+    .zone-indigo {
+      background: linear-gradient(180deg, rgba(99, 102, 241, 0.08) 0%, rgba(15, 18, 42, 0.52) 100%);
+      border: 1.5px solid rgba(129, 140, 248, 0.48);
+      box-shadow: 0 0 26px rgba(99, 102, 241, 0.13), inset 0 0 20px rgba(99, 102, 241, 0.05);
+    }
+
+    .zone-header {
+      position: absolute;
+      top: 13px;
+      left: 20px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.3;
+      display: flex;
+      align-items: baseline;
+      gap: 7px;
+    }
+
+    .zone-header-sub {
+      font-size: 14.5px;
+      font-weight: 500;
+      opacity: 0.9;
+    }
+
+    /* Node Cards */
+    .node-card {
+      position: absolute;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 16px;
+      cursor: pointer;
+      backdrop-filter: blur(8px);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.28s ease,
+                  border-color 0.28s ease,
+                  opacity 0.35s ease,
+                  background-color 0.28s ease;
+      z-index: 10;
+    }
+
+    .node-card:hover {
+      transform: translateY(-2px) scale(1.012);
+      z-index: 20;
+    }
+
+    .node-cyan {
+      background: linear-gradient(135deg, rgba(12, 34, 62, 0.88) 0%, rgba(7, 19, 38, 0.92) 100%);
+      border: 1.5px solid rgba(56, 189, 248, 0.55);
+      box-shadow: 0 4px 18px rgba(14, 165, 233, 0.16), inset 0 1px 0 rgba(125, 211, 252, 0.18);
+    }
+    .node-cyan:hover, .node-cyan.is-active {
+      border-color: #38bdf8;
+      box-shadow: 0 0 26px rgba(56, 189, 248, 0.45), inset 0 0 14px rgba(56, 189, 248, 0.16);
+    }
+
+    .node-purple {
+      background: linear-gradient(135deg, rgba(38, 18, 68, 0.88) 0%, rgba(21, 10, 40, 0.92) 100%);
+      border: 1.5px solid rgba(192, 132, 252, 0.52);
+      box-shadow: 0 4px 18px rgba(168, 85, 247, 0.16), inset 0 1px 0 rgba(216, 180, 254, 0.18);
+    }
+    .node-purple:hover, .node-purple.is-active {
+      border-color: #d8b4fe;
+      box-shadow: 0 0 26px rgba(192, 132, 252, 0.48), inset 0 0 14px rgba(192, 132, 252, 0.18);
+    }
+
+    .node-amber {
+      background: linear-gradient(135deg, rgba(52, 31, 8, 0.88) 0%, rgba(28, 17, 5, 0.92) 100%);
+      border: 1.5px solid rgba(251, 191, 36, 0.55);
+      box-shadow: 0 4px 18px rgba(245, 158, 11, 0.16), inset 0 1px 0 rgba(253, 224, 71, 0.18);
+    }
+    .node-amber:hover, .node-amber.is-active {
+      border-color: #fbbf24;
+      box-shadow: 0 0 26px rgba(251, 191, 36, 0.46), inset 0 0 14px rgba(251, 191, 36, 0.16);
+    }
+
+    .node-emerald {
+      background: linear-gradient(135deg, rgba(9, 46, 38, 0.88) 0%, rgba(6, 26, 22, 0.92) 100%);
+      border: 1.5px solid rgba(52, 211, 153, 0.52);
+      box-shadow: 0 4px 18px rgba(16, 185, 129, 0.16), inset 0 1px 0 rgba(110, 231, 183, 0.18);
+    }
+    .node-emerald:hover, .node-emerald.is-active {
+      border-color: #34d399;
+      box-shadow: 0 0 26px rgba(52, 211, 153, 0.46), inset 0 0 14px rgba(52, 211, 153, 0.16);
+    }
+
+    .node-indigo {
+      background: linear-gradient(135deg, rgba(22, 27, 62, 0.72) 0%, rgba(13, 17, 40, 0.8) 100%);
+      border: 1px solid rgba(129, 140, 248, 0.32);
+    }
+    .node-indigo:hover, .node-indigo.is-active {
+      border-color: #818cf8;
+      box-shadow: 0 0 24px rgba(129, 140, 248, 0.42), inset 0 0 12px rgba(129, 140, 248, 0.15);
+    }
+
+    /* Active pulse ring in step mode */
+    @keyframes activePulse {
+      0%, 100% { transform: translateY(-2px) scale(1.015); }
+      50% { transform: translateY(-3px) scale(1.028); }
+    }
+    .node-card.is-active {
+      animation: activePulse 2s ease-in-out infinite;
+      z-index: 25;
+    }
+
+    /* Dimmed state when filtering/stepping */
+    .is-dimmed {
+      opacity: 0.24 !important;
+      filter: saturate(0.45);
+    }
+
+    /* Typography inside cards */
+    .node-icon {
+      flex-shrink: 0;
+      width: 42px;
+      height: 42px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .node-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .node-content.centered {
+      text-align: center;
+      padding-right: 12px;
+    }
+
+    .node-title {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.28;
+      letter-spacing: -0.01em;
+    }
+
+    .node-title .thin {
+      font-weight: 500;
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+
+    .node-sub {
+      margin-top: 2px;
+      font-size: 12.5px;
+      line-height: 1.38;
+      color: #cbd5e1;
+      font-weight: 400;
+    }
+
+    /* Connector Pill Badges */
+    .conn-pill {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 4px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 500;
+      line-height: 1.25;
+      text-align: center;
+      background: #080d1a;
+      z-index: 15;
+      white-space: nowrap;
+      transition: opacity 0.35s ease, transform 0.3s ease, box-shadow 0.3s ease;
+    }
+
+    .conn-pill.pill-purple {
+      border: 1.2px solid rgba(192, 132, 252, 0.58);
+      color: #f3e8ff;
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.2);
+    }
+
+    .conn-pill.pill-emerald {
+      border: 1.2px solid rgba(52, 211, 153, 0.55);
+      color: #d1fae5;
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.18);
+    }
+
+    .conn-pill.pill-indigo {
+      border: 1.2px solid rgba(148, 163, 184, 0.5);
+      color: #e2e8f0;
+      box-shadow: 0 0 12px rgba(99, 102, 241, 0.18);
+    }
+
+    .conn-pill.is-lit {
+      transform: translate(-50%, -50%) scale(1.07);
+      box-shadow: 0 0 20px currentColor;
+    }
+
+    .conn-label {
+      position: absolute;
+      font-size: 12.5px;
+      font-weight: 600;
+      line-height: 1.25;
+      z-index: 14;
+      pointer-events: none;
+      transition: opacity 0.35s ease;
+    }
+
+    /* Micro-animations on icons */
+    @keyframes brainGlow {
+      0%, 100% { filter: drop-shadow(0 0 4px rgba(56, 189, 248, 0.55)); }
+      50% { filter: drop-shadow(0 0 11px rgba(56, 189, 248, 0.95)); }
+    }
+    .anim-brain {
+      animation: brainGlow 2.8s ease-in-out infinite;
+    }
+
+    @keyframes slowSpin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+    .node-card.is-active .anim-sync,
+    .node-card:hover .anim-sync {
+      animation: slowSpin 3.2s linear infinite;
+    }
+
+    @keyframes heartbeatPing {
+      0%, 100% { opacity: 0.35; transform: scale(0.96); }
+      50% { opacity: 1; transform: scale(1.06); }
+    }
+    .anim-heartbeat {
+      transform-origin: center;
+      animation: heartbeatPing 2.1s ease-in-out infinite;
+    }
+
+    /* Dashed line subtle march */
+    @keyframes dashMarch {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+    .flow-dashed {
+      animation: dashMarch 1.4s linear infinite;
+    }
+
+    .paused .flow-dashed,
+    .paused .anim-brain,
+    .paused .anim-heartbeat,
+    .paused .node-card.is-active {
+      animation-play-state: paused !important;
+    }
+
+    /* Entrance choreography */
+    @keyframes zoneEnter {
+      from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .enter-anim {
+      animation: zoneEnter 0.65s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #050811;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1e293b;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #334155;
+    }
+  </style>
+</head>
+<body class="space-bg min-h-screen">
+
+  <!-- Sticky Interactive Motion Control Header -->
+  <header class="sticky top-0 z-50 border-b border-slate-800/80 bg-[#070b17]/90 backdrop-blur-md">
+    <div class="max-w-6xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <!-- Title & Live Indicator -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#38bdf8] shrink-0"></span>
+        <div class="truncate">
+          <h1 class="text-sm sm:text-base font-bold text-slate-100 tracking-tight truncate">
+            CIRA CORE — Dev-to-Edge Release Motion Flow
+          </h1>
+        </div>
+      </div>
+
+      <!-- Primary Playback & Mode Controls -->
+      <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+        <!-- Mode Toggle -->
+        <div class="inline-flex rounded-lg bg-slate-900/90 p-0.5 border border-slate-700/70 text-xs">
+          <button id="btnModeLive" type="button" class="px-2.5 py-1 rounded-md font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 transition">
+            Live Flow
+          </button>
+          <button id="btnModeStep" type="button" class="px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition">
+            Step-by-Step
+          </button>
+        </div>
+
+        <!-- Play / Pause -->
+        <button id="btnPlayPause" type="button" title="Play / Pause Motion"
+          class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800/90 hover:bg-slate-700/80 text-slate-100 border border-slate-700 transition">
+          <span id="iconPlayPause">⏸</span>
+          <span id="labelPlayPause">Pause</span>
+        </button>
+
+        <!-- Step Controls (Shown/Enabled in Step Mode) -->
+        <div id="stepNavGroup" class="hidden items-center gap-1 bg-slate-900/90 px-1.5 py-0.5 rounded-lg border border-slate-700/70">
+          <button id="btnPrevStep" type="button" class="px-2 py-1 text-xs text-slate-300 hover:text-white rounded hover:bg-slate-800 transition" title="Previous Step">◀</button>
+          <span id="stepCounter" class="text-xs font-mono text-purple-300 px-1.5 tabular-nums">1 / 9</span>
+          <button id="btnNextStep" type="button" class="px-2 py-1 text-xs text-slate-300 hover:text-white rounded hover:bg-slate-800 transition" title="Next Step">▶</button>
+        </div>
+
+        <!-- Speed Selector -->
+        <select id="speedSelect" aria-label="Animation Speed"
+          class="bg-slate-900/90 text-slate-200 text-xs font-medium rounded-lg px-2 py-1.5 border border-slate-700/80 focus:outline-none focus:border-cyan-400">
+          <option value="0.6">0.6x</option>
+          <option value="1" selected>1.0x</option>
+          <option value="1.75">1.75x</option>
+          <option value="2.5">2.5x</option>
+        </select>
+
+        <!-- Zoom Toggle -->
+        <button id="btnZoomFit" type="button"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition">
+          Fit Screen
+        </button>
+
+        <!-- Replay Entrance -->
+        <button id="btnReplay" type="button" title="Replay Entrance Motion"
+          class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-900/90 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition">
+          ↻ Replay
+        </button>
+      </div>
+    </div>
+
+    <!-- Zone Filter Bar + Active Step Banner -->
+    <div class="max-w-6xl mx-auto px-3 sm:px-5 pb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-1.5 overflow-x-auto max-w-full py-0.5">
+        <span class="text-slate-400 shrink-0 mr-0.5">โซน:</span>
+        <button data-zone-filter="all" class="zone-pill px-2.5 py-0.5 rounded-full font-semibold bg-slate-200 text-slate-950 transition shrink-0">ทั้งหมด</button>
+        <button data-zone-filter="1" class="zone-pill px-2.5 py-0.5 rounded-full font-medium bg-sky-500/15 text-sky-300 border border-sky-400/30 hover:border-sky-400 transition shrink-0">1. เครื่อง Dev</button>
+        <button data-zone-filter="2" class="zone-pill px-2.5 py-0.5 rounded-full font-medium bg-purple-500/15 text-purple-300 border border-purple-400/30 hover:border-purple-400 transition shrink-0">2. CI/CD Pipeline</button>
+        <button data-zone-filter="3" class="zone-pill px-2.5 py-0.5 rounded-full font-medium bg-amber-500/15 text-amber-300 border border-amber-400/30 hover:border-amber-400 transition shrink-0">3. Release Store</button>
+        <button data-zone-filter="4" class="zone-pill px-2.5 py-0.5 rounded-full font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 hover:border-emerald-400 transition shrink-0">4. On-Premise Edge</button>
+        <button data-zone-filter="5" class="zone-pill px-2.5 py-0.5 rounded-full font-medium bg-indigo-500/15 text-indigo-300 border border-indigo-400/30 hover:border-indigo-400 transition shrink-0">5. Hub &amp; Console</button>
+      </div>
+      <div id="stepBanner" class="text-slate-300 font-medium truncate">
+        คลิกที่กล่องใดก็ได้เพื่อดูรายละเอียดการทำงาน • ลูกศรแสดงทิศทางข้อมูลแบบ Real-time
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Diagram Stage -->
+  <main class="stage-wrapper" id="stageWrapper">
+    <div class="artboard-scaler" id="artboardScaler">
+      <div class="artboard" id="artboard">
+
+        <!-- ==================== ZONE CONTAINERS ==================== -->
+        <!-- Zone 1 -->
+        <section id="zone-1" data-zone="1" class="zone-box zone-cyan enter-anim" style="left: 28px; top: 20px; width: 904px; height: 278px; animation-delay: 0.04s;">
+          <div class="zone-header text-sky-400">
+            <span>1. ฝั่งพัฒนาและเทรนโมเดล (เครื่อง Dev)</span>
+          </div>
+        </section>
+
+        <!-- Zone 2 -->
+        <section id="zone-2" data-zone="2" class="zone-box zone-purple enter-anim" style="left: 156px; top: 356px; width: 648px; height: 446px; animation-delay: 0.12s;">
+          <div class="zone-header text-purple-300">
+            <span>2. CI/CD Pipeline</span>
+            <span class="zone-header-sub text-purple-300/85">(GitHub Actions / Azure Pipelines)</span>
+          </div>
+        </section>
+
+        <!-- Zone 3 -->
+        <section id="zone-3" data-zone="3" class="zone-box zone-amber enter-anim" style="left: 28px; top: 886px; width: 904px; height: 148px; animation-delay: 0.2s;">
+          <div class="zone-header text-amber-400">
+            <span>3. Release Store (Cloud / GCS)</span>
+          </div>
+        </section>
+
+        <!-- Zone 4 -->
+        <section id="zone-4" data-zone="4" class="zone-box zone-emerald enter-anim" style="left: 28px; top: 1106px; width: 904px; height: 416px; animation-delay: 0.28s;">
+          <div class="zone-header text-emerald-400">
+            <span>4. เครื่องหน้างาน On-Premise</span>
+            <span class="zone-header-sub text-emerald-300/90">(Windows, Agentless)</span>
+          </div>
+        </section>
+
+        <!-- Zone 5 -->
+        <section id="zone-5" data-zone="5" class="zone-box zone-indigo enter-anim" style="left: 28px; top: 1574px; width: 396px; height: 110px; animation-delay: 0.36s;">
+          <div class="zone-header text-indigo-300" style="font-size: 16.5px;">
+            <span>5. Hub &amp; Console</span>
+            <span class="zone-header-sub text-indigo-300/85" style="font-size: 13px;">(ดูอย่างเดียว ไม่มีปุ่ม Deploy)</span>
+          </div>
+        </section>
+
+        <!-- ==================== SVG CONNECTOR & PARTICLE LAYER ==================== -->
+        <svg id="connectorSvg" width="960" height="1708" viewBox="0 0 960 1708"
+          class="absolute inset-0 pointer-events-none" style="z-index: 12;">
+          <defs>
+            <!-- Glow Filters -->
+            <filter id="glow-cyan" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="3.2" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="glow-purple" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="3.2" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="glow-emerald" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="3.2" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <filter id="glow-white" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="2.8" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+
+            <!-- Arrow Markers -->
+            <marker id="arrow-cyan" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#38bdf8" />
+            </marker>
+            <marker id="arrow-purple" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#c084fc" />
+            </marker>
+            <marker id="arrow-emerald" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#34d399" />
+            </marker>
+            <marker id="arrow-white" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto">
+              <path d="M 0 1.2 L 9 5 L 0 8.8 z" fill="#e2e8f0" />
+            </marker>
+          </defs>
+
+          <!-- Zone 1 Connectors -->
+          <path id="path-export" data-zones="1" d="M 352 148 L 352 168 L 218 168 L 218 200"
+            fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-cyan)" />
+          <path id="path-save-npj" data-zones="1" d="M 608 148 L 608 168 L 654 168 L 654 200"
+            fill="none" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-cyan)" />
+
+          <!-- Zone 1 -> Zone 2 (PR / Tag) -->
+          <path id="path-pr-tag" data-zones="1,2" d="M 708 278 L 708 354"
+            fill="none" stroke="#c084fc" stroke-width="2.2" marker-end="url(#arrow-purple)" />
+
+          <!-- Zone 2 Internal Pipeline Connectors -->
+          <path id="path-ci-1" data-zones="2" d="M 480 470 L 480 486"
+            fill="none" stroke="#c084fc" stroke-width="2" marker-end="url(#arrow-purple)" />
+          <path id="path-ci-2" data-zones="2" d="M 480 554 L 480 570"
+            fill="none" stroke="#c084fc" stroke-width="2" marker-end="url(#arrow-purple)" />
+          <path id="path-ci-3" data-zones="2" d="M 480 638 L 480 654"
+            fill="none" stroke="#c084fc" stroke-width="2" marker-end="url(#arrow-purple)" />
+          <path id="path-ci-4" data-zones="2" d="M 480 714 L 480 730"
+            fill="none" stroke="#c084fc" stroke-width="2" marker-end="url(#arrow-purple)" />
+
+          <!-- Zone 2 -> Zone 3 (Write Only Pipeline Account) -->
+          <path id="path-pub-channels" data-zones="2,3" d="M 368 802 L 368 815 L 416 815 L 416 884"
+            fill="none" stroke="#c084fc" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+          <path id="path-pub-bundles" data-zones="2,3" d="M 628 802 L 628 815 L 708 815 L 708 884"
+            fill="none" stroke="#c084fc" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-purple)" />
+
+          <!-- Zone 3 -> Zone 5 (Far-left Read Only Telemetry Bypass) -->
+          <path id="path-reports-hub" data-zones="3,5" class="flow-dashed" d="M 134 1018 L 134 1572"
+            fill="none" stroke="#e2e8f0" stroke-width="1.9" stroke-dasharray="5 5" marker-end="url(#arrow-white)" />
+
+          <!-- Zone 3 -> Zone 4 (Read Only Channels & Bundles) -->
+          <path id="path-channels-updater" data-zones="3,4" class="flow-dashed" d="M 478 1018 L 478 1266"
+            fill="none" stroke="#34d399" stroke-width="1.9" stroke-dasharray="5 5" marker-end="url(#arrow-emerald)" />
+          <path id="path-bundles-edge" data-zones="3,4" class="flow-dashed" d="M 744 1018 L 744 1042 L 696 1042 L 696 1148"
+            fill="none" stroke="#34d399" stroke-width="1.9" stroke-dasharray="5 5" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+
+          <!-- Zone 4 Internal Connectors -->
+          <path id="path-manual-click" data-zones="4" d="M 376 1202 L 432 1202 L 432 1266"
+            fill="none" stroke="#34d399" stroke-width="2" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+          <path id="path-heartbeat" data-zones="4" d="M 636 1236 L 636 1251 L 556 1251 L 556 1266"
+            fill="none" stroke="#34d399" stroke-width="1.9" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+          <path id="path-upd-inst" data-zones="4" d="M 462 1336 L 462 1352"
+            fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrow-emerald)" />
+          <path id="path-inst-ctrl" data-zones="4" d="M 462 1426 L 462 1442"
+            fill="none" stroke="#34d399" stroke-width="2" marker-end="url(#arrow-emerald)" />
+
+          <!-- Zone 4 -> Zone 3 (Far-right Write reports/ only) -->
+          <path id="path-write-reports" data-zones="4,3" d="M 674 1476 L 846 1476 L 846 1036"
+            fill="none" stroke="#34d399" stroke-width="2.1" stroke-linejoin="round" marker-end="url(#arrow-emerald)" />
+
+          <!-- Dynamic Particle Group -->
+          <g id="particleLayer"></g>
+        </svg>
+
+        <!-- ==================== CONNECTOR LABELS & PILL BADGES ==================== -->
+        <div data-zones="1" class="conn-label text-sky-400" style="left: 230px; top: 175px;">Export Model</div>
+        <div data-zones="1" class="conn-label text-sky-400" style="left: 666px; top: 175px;">Save .npj</div>
+
+        <div id="pill-pr-tag" data-zones="1,2" class="conn-pill pill-purple" style="left: 708px; top: 316px;">
+          PR / Tag
+        </div>
+
+        <div id="pill-write-ch" data-zones="2,3" class="conn-pill pill-purple" style="left: 416px; top: 846px;">
+          <div class="font-semibold">Write Only</div>
+          <div class="text-[11px] text-purple-200/80">(Pipeline Account)</div>
+        </div>
+        <div id="pill-write-bd" data-zones="2,3" class="conn-pill pill-purple" style="left: 708px; top: 846px;">
+          <div class="font-semibold">Write Only</div>
+          <div class="text-[11px] text-purple-200/80">(Pipeline Account)</div>
+        </div>
+
+        <div id="pill-ro-reports-top" data-zones="3,5" class="conn-pill pill-emerald" style="left: 134px; top: 1068px;">
+          Read Only
+        </div>
+        <div id="pill-ro-channels" data-zones="3,4" class="conn-pill pill-emerald" style="left: 432px; top: 1068px;">
+          Read Only
+        </div>
+        <div id="pill-ro-bundles" data-zones="3,4" class="conn-pill pill-emerald" style="left: 696px; top: 1068px;">
+          Read Only
+        </div>
+
+        <div data-zones="4" class="conn-label text-emerald-400" style="left: 386px; top: 1181px;">Manual click</div>
+        <div data-zones="4" class="conn-label text-emerald-400" style="left: 645px; top: 1244px;">heartbeat.json</div>
+        <div data-zones="4,3" class="conn-label text-emerald-400" style="left: 858px; top: 1266px; line-height: 1.35;">
+          Write<br />reports/<br />only
+        </div>
+
+        <div id="pill-ro-hub-bottom" data-zones="3,5" class="conn-pill pill-indigo" style="left: 134px; top: 1546px;">
+          Read Only
+        </div>
+
+        <!-- ==================== NODE CARDS ==================== -->
+
+        <!-- 1.1 CIRA CORE (Dev) -->
+        <article id="node-cira-dev" data-zone="1" class="node-card node-cyan enter-anim"
+          style="left: 274px; top: 72px; width: 412px; height: 76px; animation-delay: 0.06s;">
+          <div class="node-icon anim-brain">
+            <!-- Brain Circuit SVG -->
+            <svg width="42" height="42" viewBox="0 0 44 44" fill="none">
+              <path d="M20 9C15.5 9 12 12.2 12 16.2C9.8 17.2 8.5 19.5 8.5 22.2C8.5 25 10 27.4 12.2 28.4C12.4 32.3 15.7 35.2 20 35.2V9Z" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M24 9C28.5 9 32 12.2 32 16.2C34.2 17.2 35.5 19.5 35.5 22.2C35.5 25 34 27.4 31.8 28.4C31.6 32.3 28.3 35.2 24 35.2V9Z" stroke="#38bdf8" stroke-width="2" stroke-linejoin="round"/>
+              <circle cx="16" cy="17" r="1.7" fill="#7dd3fc"/>
+              <circle cx="15" cy="25" r="1.7" fill="#7dd3fc"/>
+              <path d="M20 17H17.7M20 25H16.7M16 18.7V23.3" stroke="#38bdf8" stroke-width="1.5"/>
+              <circle cx="28" cy="17" r="1.7" fill="#7dd3fc"/>
+              <circle cx="29" cy="25" r="1.7" fill="#7dd3fc"/>
+              <path d="M24 17H26.3M24 25H27.3M28 18.7V23.3" stroke="#38bdf8" stroke-width="1.5"/>
+            </svg>
+          </div>
+          <div class="node-content centered">
+            <div class="node-title">CIRA CORE (Dev)</div>
+            <div class="node-sub">แก้ Flow (.npj) + DeepTrain เทรน Model</div>
+          </div>
+        </article>
+
+        <!-- 1.2 Model Store / Dataset Store -->
+        <article id="node-model-store" data-zone="1" class="node-card node-cyan enter-anim"
+          style="left: 62px; top: 202px; width: 378px; height: 76px; animation-delay: 0.1s;">
+          <div class="node-icon">
+            <!-- Database Cylinders SVG -->
+            <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+              <ellipse cx="20" cy="10" rx="12" ry="4.5" fill="#38bdf8" fill-opacity="0.25" stroke="#38bdf8" stroke-width="2"/>
+              <path d="M8 10V19C8 21.5 13.4 23.5 20 23.5C26.6 23.5 32 21.5 32 19V10" stroke="#38bdf8" stroke-width="2"/>
+              <path d="M8 19V28.5C8 31 13.4 33 20 33C26.6 33 32 31 32 28.5V19" stroke="#38bdf8" stroke-width="2"/>
+              <ellipse cx="20" cy="19" rx="12" ry="4.2" stroke="#38bdf8" stroke-width="1.5" stroke-opacity="0.65"/>
+            </svg>
+          </div>
+          <div class="node-content">
+            <div class="node-title">Model Store / Dataset Store</div>
+            <div class="node-sub">(obj.names, test.cfg, train.weights + Dataset)</div>
+          </div>
+        </article>
+
+        <!-- 1.3 Application Git Repo -->
+        <article id="node-git-repo" data-zone="1" class="node-card node-cyan enter-anim"
+          style="left: 520px; top: 202px; width: 378px; height: 76px; animation-delay: 0.11s;">
+          <div class="node-icon">
+            <!-- Git Diamond SVG -->
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+              <rect x="20" y="5.5" width="20.5" height="20.5" rx="3" transform="rotate(45 20 5.5)" fill="#38bdf8" fill-opacity="0.2" stroke="#38bdf8" stroke-width="2"/>
+              <path d="M16 14L24 22M20 18V26" stroke="#bae6fd" stroke-width="2" stroke-linecap="round"/>
+              <circle cx="20" cy="18" r="2.2" fill="#e0f2fe"/>
+              <circle cx="24" cy="22" r="2.2" fill="#e0f2fe"/>
+              <circle cx="20" cy="26" r="2.2" fill="#e0f2fe"/>
+            </svg>
+          </div>
+          <div class="node-content">
+            <div class="node-title">Application Git Repo</div>
+            <div class="node-sub">flows/*.npj, src/, model cards, dataset.json</div>
+          </div>
+        </article>
+
+        <!-- 2.1 CI Check -->
+        <article id="node-ci-check" data-zone="2" class="node-card node-purple enter-anim"
+          style="left: 286px; top: 408px; width: 388px; height: 62px; animation-delay: 0.15s;">
+          <div class="node-icon">
+            <!-- Clipboard Checklist -->
+            <svg width="36" height="36" viewBox="0 0 38 38" fill="none">
+              <rect x="8" y="7" width="22" height="26" rx="3" stroke="#c084fc" stroke-width="2"/>
+              <path d="M14 7V5.5C14 4.7 14.7 4 15.5 4H22.5C23.3 4 24 4.7 24 5.5V7" stroke="#c084fc" stroke-width="2"/>
+              <path d="M12.5 15L14.5 17L17.5 13.5" stroke="#e9d5ff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M20 15.5H26M12.5 21.5L14.5 23.5L17.5 20M20 22H26M13 27.5H26" stroke="#c084fc" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="node-content centered">
+            <div class="node-title">CI Check</div>
+            <div class="node-sub">rhub flow check, model check, lint, test</div>
+          </div>
+        </article>
+
+        <!-- 2.2 Golden Set Evaluation -->
+        <article id="node-golden-eval" data-zone="2" class="node-card node-purple enter-anim"
+          style="left: 286px; top: 486px; width: 388px; height: 68px; animation-delay: 0.18s;">
+          <div class="node-icon">
+            <!-- Graph Nodes -->
+            <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+              <path d="M8 26L16 15L24 24L32 13" stroke="#c084fc" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="8" cy="26" r="3" fill="#1e1035" stroke="#d8b4fe" stroke-width="2"/>
+              <circle cx="16" cy="15" r="3" fill="#1e1035" stroke="#d8b4fe" stroke-width="2"/>
+              <circle cx="24" cy="24" r="3" fill="#1e1035" stroke="#d8b4fe" stroke-width="2"/>
+              <circle cx="32" cy="13" r="3" fill="#1e1035" stroke="#d8b4fe" stroke-width="2"/>
+            </svg>
+          </div>
+          <div class="node-content centered">
+            <div class="node-title">Golden Set Evaluation</div>
+            <div class="node-sub">เปิด CIRA CORE + flow golden_detect<br/>รัน rhub golden eval ผ่าน ROS service</div>
+          </div>
+        </article>
+
+        <!-- 2.3 Build & Sign Bundle -->
+        <article id="node-build-sign" data-zone="2" class="node-card node-purple enter-anim"
+          style="left: 286px; top: 570px; width: 388px; height: 68px; animation-delay: 0.21s;">
+          <div class="node-icon">
+            <!-- Shield Check -->
+            <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+              <path d="M20 5.5L8.5 10.2V19.2C8.5 26.8 13.4 33.4 20 35.5C26.6 33.4 31.5 26.8 31.5 19.2V10.2L20 5.5Z" stroke="#c084fc" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M15 20.2L18.5 23.7L25.5 16.5" stroke="#e9d5ff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="node-content centered">
+            <div class="node-title">Build &amp; Sign Bundle</div>
+            <div class="node-sub">rhub bundle build -&gt; app-X.Y.Z.tar.gz<br/>(รวม flow + โค้ด + models + site/)</div>
+          </div>
+        </article>
+
+        <!-- 2.4 Human Approval -->
+        <article id="node-human-approval" data-zone="2" class="node-card node-purple enter-anim"
+          style="left: 286px; top: 654px; width: 388px; height: 60px; animation-delay: 0.24s;">
+          <div class="node-icon">
+            <!-- Person Circle -->
+            <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+              <circle cx="20" cy="20" r="13.5" stroke="#c084fc" stroke-width="2.1"/>
+              <circle cx="20" cy="15.5" r="4.2" stroke="#e9d5ff" stroke-width="2"/>
+              <path d="M11.8 29.5C13.5 25.8 16.5 24 20 24C23.5 24 26.5 25.8 28.2 29.5" stroke="#c084fc" stroke-width="2.1" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="node-content centered">
+            <div class="node-title">Human Approval (PR / Promote)</div>
+            <div class="node-sub">ผู้อนุมัติ = ผู้ดูแล (ADR-0010)</div>
+          </div>
+        </article>
+
+        <!-- 2.5 Publish -->
+        <article id="node-publish" data-zone="2" class="node-card node-purple enter-anim"
+          style="left: 286px; top: 730px; width: 388px; height: 62px; animation-delay: 0.27s;">
+          <div class="node-icon">
+            <!-- Cloud Upload -->
+            <svg width="40" height="40" viewBox="0 0 42 42" fill="none">
+              <path d="M13 29.5H10.8C7.6 29.5 5 26.9 5 23.7C5 20.8 7.1 18.4 9.9 18C10.8 13.4 14.9 10 19.8 10C25.4 10 30 14.5 30 20.1C33.3 20.5 35.8 23.3 35.8 26.7C35.8 28.3 34.5 29.5 32.8 29.5H28" stroke="#c084fc" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M20.5 32V20.5M20.5 20.5L16.5 24.5M20.5 20.5L24.5 24.5" stroke="#e9d5ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="node-content centered">
+            <div class="node-title">Publish</div>
+            <div class="node-sub">rhub store publish-bundle<br/>rhub store publish-channel</div>
+          </div>
+        </article>
+
+        <!-- 3.1 reports/<site>/ -->
+        <article id="node-reports-store" data-zone="3" class="node-card node-amber enter-anim"
+          style="left: 54px; top: 936px; width: 264px; height: 82px; animation-delay: 0.3s;">
+          <div class="node-icon">
+            <!-- Document Report -->
+            <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+              <path d="M10 6.5H24L30 12.5V33.5H10V6.5Z" stroke="#fbbf24" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M23.5 6.5V13H30" stroke="#fbbf24" stroke-width="2" stroke-linejoin="round"/>
+              <path d="M14.5 18.5H25.5M14.5 23.5H25.5M14.5 28.5H21.5" stroke="#fde68a" stroke-width="2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="node-content">
+            <div class="node-title">reports/&lt;site&gt;/</div>
+            <div class="node-sub">รายงานและสถิติผล &amp; heartbeat</div>
+          </div>
+        </article>
+
+        <!-- 3.2 apps/<app>/channels/ -->
+        <article id="node-channels-store" data-zone="3" class="node-card node-amber enter-anim"
+          style="left: 340px; top: 936px; width: 276px; height: 82px; animation-delay: 0.32s;">
+          <div class="node-icon">
+            <!-- 3D Cube Amber -->
+            <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+              <path d="M20 6L32 12.8V27.2L20 34L8 27.2V12.8L20 6Z" stroke="#fbbf24" stroke-width="2.1" stroke-linejoin="round"/>
+              <path d="M8 12.8L20 19.6L32 12.8M20 19.6V34" stroke="#fbbf24" stroke-width="2"/>
+              <path d="M14 9.4L26 16.2" stroke="#fde68a" stroke-width="1.6"/>
+            </svg>
+          </div>
+          <div class="node-content">
+            <div class="node-title">apps/&lt;app&gt;/channels/</div>
+            <div class="node-sub">staging.json / pilot.json /<br/>production.json</div>
+          </div>
+        </article>
+
+        <!-- 3.3 apps/<app>/bundles/ -->
+        <article id="node-bundles-store" data-zone="3" class="node-card node-amber enter-anim"
+          style="left: 638px; top: 936px; width: 268px; height: 82px; animation-delay: 0.34s;">
+          <div class="node-icon">
+            <!-- 3D Cube Amber -->
+            <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+              <path d="M20 6L32 12.8V27.2L20 34L8 27.2V12.8L20 6Z" stroke="#fbbf24" stroke-width="2.1" stroke-linejoin="round"/>
+              <path d="M8 12.8L20 19.6L32 12.8M20 19.6V34" stroke="#fbbf24" stroke-width="2"/>
+              <path d="M14 9.4L26 16.2" stroke="#fde68a" stroke-width="1.6"/>
+            </svg>
+          </div>
+          <div class="node-content">
+            <div class="node-title">apps/&lt;app&gt;/bundles/</div>
+            <div class="node-sub">ไฟล์ bundle + ลายเซ็น</div>
+          </div>
+        </article>
+
+        <!-- 4.1 Site Operator -->
+        <article id="node-site-operator" data-zone="4" class="node-card node-emerald enter-anim"
+          style="left: 172px; top: 1162px; width: 204px; height: 68px; animation-delay: 0.36s;">
+          <div class="node-icon">
+            <!-- Site Operator User -->
+            <svg width="36" height="36" viewBox="0 0 40 40" fill="none">
+              <circle cx="20" cy="14" r="5.5" stroke="#34d399" stroke-width="2.2"/>
+              <path d="M9.5 32C10.5 26.2 14.5 23 20 23C25.5 23 29.5 26.2 30.5 32" stroke="#34d399" stroke-width="2.2" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="node-content">
+            <div class="node-title">Site Operator</div>
+            <div class="node-sub">กดปุ่มอัปเดตเอง</div>
+          </div>
+        </article>
+
+        <!-- 4.2 CIRA CORE (Edge) -->
+        <article id="node-cira-edge" data-zone="4" class="node-card node-emerald enter-anim"
+          style="left: 498px; top: 1150px; width: 296px; height: 86px; animation-delay: 0.38s;">
+          <div class="node-icon anim-heartbeat">
+            <!-- 3D Cube Emerald -->
+            <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+              <path d="M20 6L32 12.8V27.2L20 34L8 27.2V12.8L20 6Z" stroke="#34d399" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M8 12.8L20 19.6L32 12.8M20 19.6V34" stroke="#34d399" stroke-width="2"/>
+            </svg>
+          </div>
+          <div class="node-content">
+            <div class="node-title">CIRA CORE (Edge)</div>
+            <div class="node-sub">รัน current/flows/main.npj<br/>กล้อง Python + เขียน heartbeat.json</div>
+          </div>
+        </article>
+
+        <!-- 4.3 Updater (update.py -u) -->
+        <article id="node-updater" data-zone="4" class="node-card node-emerald enter-anim"
+          style="left: 294px; top: 1268px; width: 336px; height: 68px; animation-delay: 0.4s;">
+          <div class="node-icon anim-sync">
+            <!-- Refresh Arrows -->
+            <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+              <path d="M10 18C10.9 12.8 15.4 9 20.8 9C25.2 9 29 11.6 30.7 15.4" stroke="#34d399" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M31.2 10.5V15.8H25.8" stroke="#6ee7b7" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M30.5 22C29.6 27.2 25.1 31 19.7 31C15.3 31 11.5 28.4 9.8 24.6" stroke="#34d399" stroke-width="2.4" stroke-linecap="round"/>
+              <path d="M9.3 29.5V24.2H14.7" stroke="#6ee7b7" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="node-content">
+            <div class="node-title">Updater <span class="thin">(update.py -u)</span></div>
+            <div class="node-sub">อ่าน channel -&gt; โหลด bundle -&gt; ตรวจ sha256/ลายเซ็น</div>
+          </div>
+        </article>
+
+        <!-- 4.4 Installer (install.py) -->
+        <article id="node-installer" data-zone="4" class="node-card node-emerald enter-anim"
+          style="left: 294px; top: 1354px; width: 336px; height: 72px; animation-delay: 0.42s;">
+          <div class="node-icon">
+            <!-- Download Tray -->
+            <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+              <path d="M20 8V24M20 24L14.5 18.5M20 24L25.5 18.5" stroke="#6ee7b7" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M9 24.5V30C9 31.1 9.9 32 11 32H29C30.1 32 31 31.1 31 30V24.5" stroke="#34d399" stroke-width="2.4" stroke-linecap="round"/>
+            </svg>
+          </div>
+          <div class="node-content">
+            <div class="node-title">Installer <span class="thin">(install.py)</span></div>
+            <div class="node-sub">แตกไฟล์ releases/&lt;ver&gt; -&gt; เข้า path ใน .npj<br/>-&gt; สลับ junction current</div>
+          </div>
+        </article>
+
+        <!-- 4.5 CIRA Control (site/cira_control.py) -->
+        <article id="node-cira-control" data-zone="4" class="node-card node-emerald enter-anim"
+          style="left: 294px; top: 1444px; width: 380px; height: 64px; animation-delay: 0.44s;">
+          <div class="node-icon">
+            <!-- Shield Check Emerald -->
+            <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+              <path d="M20 5.5L8.5 10.2V19.2C8.5 26.8 13.4 33.4 20 35.5C26.6 33.4 31.5 26.8 31.5 19.2V10.2L20 5.5Z" stroke="#34d399" stroke-width="2.2" stroke-linejoin="round"/>
+              <path d="M15 20.2L18.5 23.7L25.5 16.5" stroke="#6ee7b7" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+          <div class="node-content">
+            <div class="node-title">CIRA Control <span class="thin">(site/cira_control.py)</span></div>
+            <div class="node-sub">ปิด CIRA เมื่อว่าง -&gt; เปิด ros core -&gt; เปิด CIRA CORE ใหม่</div>
+          </div>
+        </article>
+
+        <!-- 5.1 Hub Service / Console -->
+        <article id="node-hub-console" data-zone="5" class="node-card node-indigo enter-anim"
+          style="left: 44px; top: 1612px; width: 364px; height: 60px; animation-delay: 0.46s;">
+          <div class="node-icon">
+            <!-- Monitor Icon -->
+            <svg width="38" height="38" viewBox="0 0 40 40" fill="none">
+              <rect x="6" y="8" width="28" height="19" rx="2.5" stroke="#818cf8" stroke-width="2.2"/>
+              <path d="M14 32H26M20 27V32" stroke="#818cf8" stroke-width="2.2" stroke-linecap="round"/>
+              <rect x="10" y="12" width="20" height="11" rx="1" fill="#818cf8" fill-opacity="0.18"/>
+            </svg>
+          </div>
+          <div class="node-content">
+            <div class="node-title">Hub Service / Console</div>
+            <div class="node-sub">ingest -&gt; SQLite -&gt; Web UI</div>
+          </div>
+        </article>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Interactive Node Inspector Drawer (Floating Bottom Card) -->
+  <aside id="inspectorDrawer"
+    class="fixed bottom-4 right-4 left-4 sm:left-auto sm:w-[420px] z-50 hidden rounded-xl border border-slate-700/90 bg-[#0b1122]/95 backdrop-blur-xl p-4 shadow-2xl">
+    <div class="flex items-start justify-between gap-3">
+      <div>
+        <span id="inspBadge" class="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-full mb-1.5 bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">
+          Zone 1
+        </span>
+        <h2 id="inspTitle" class="text-base font-bold text-white leading-snug">CIRA CORE (Dev)</h2>
+      </div>
+      <button id="btnCloseInspector" type="button" class="text-slate-400 hover:text-white text-sm px-2 py-0.5 rounded hover:bg-slate-800">✕</button>
+    </div>
+    <p id="inspDesc" class="mt-2 text-xs text-slate-300 leading-relaxed"></p>
+    <div id="inspMeta" class="mt-3 pt-2.5 border-t border-slate-800 flex flex-wrap gap-1.5 text-[11px] font-mono text-slate-300"></div>
+  </aside>
+
+  <script>
+    (function () {
+      // ==================== COMPONENT METADATA ====================
+      const NODE_DETAILS = {
+        'node-cira-dev': {
+          zone: '1. เครื่อง Dev',
+          badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/40',
+          title: 'CIRA CORE (Dev)',
+          desc: 'สภาพแวดล้อมสำหรับนักพัฒนาในการออกแบบและแก้ไข Flow (.npj) รวมถึงเทรนโมเดล AI ด้วย DeepTrain ก่อนส่งออกน้ำหนักโมเดลและบันทึก Flow เข้า Git',
+          tags: ['Flow (.npj)', 'DeepTrain', 'Export Model', 'Save .npj']
+        },
+        'node-model-store': {
+          zone: '1. เครื่อง Dev',
+          badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/40',
+          title: 'Model Store / Dataset Store',
+          desc: 'คลังจัดเก็บไฟล์ผลลัพธ์จากการเทรนโมเดลและชุดข้อมูลอ้างอิง เพื่อนำไปตรวจสอบและแพ็กเข้าชุด Release Bundle',
+          tags: ['obj.names', 'test.cfg', 'train.weights', 'Dataset']
+        },
+        'node-git-repo': {
+          zone: '1. เครื่อง Dev',
+          badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-400/40',
+          title: 'Application Git Repo',
+          desc: 'เก็บซอร์สโค้ดของแอปพลิเคชัน ไฟล์ Flow (.npj) เอกสาร Model Cards และเมทาดาทาของ Dataset เมื่อเปิด PR หรือติด Tag จะทริกเกอร์ CI/CD Pipeline ทันที',
+          tags: ['flows/*.npj', 'src/', 'model cards', 'dataset.json', 'PR / Tag']
+        },
+        'node-ci-check': {
+          zone: '2. CI/CD Pipeline',
+          badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-400/40',
+          title: 'CI Check',
+          desc: 'ด่านตรวจสอบความถูกต้องเบื้องต้นแบบอัตโนมัติ ทั้งโครงสร้าง Flow โมเดล คุณภาพโค้ด (lint) และชุดทดสอบยูนิต',
+          tags: ['rhub flow check', 'model check', 'lint', 'test']
+        },
+        'node-golden-eval': {
+          zone: '2. CI/CD Pipeline',
+          badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-400/40',
+          title: 'Golden Set Evaluation',
+          desc: 'รัน CIRA CORE จริงในไปป์ไลน์ด้วย flow golden_detect และประเมินความแม่นยำกับชุดข้อมูลมาตรฐาน (Golden Set) ผ่าน ROS service',
+          tags: ['golden_detect', 'rhub golden eval', 'ROS service']
+        },
+        'node-build-sign': {
+          zone: '2. CI/CD Pipeline',
+          badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-400/40',
+          title: 'Build & Sign Bundle',
+          desc: 'รวบรวม Flow, โค้ด, โมเดล และสคริปต์ฝั่งหน้างาน (site/) บีบอัดเป็นไฟล์ app-X.Y.Z.tar.gz พร้อมลงลายเซ็นดิจิทัลป้องกันการแก้ไข',
+          tags: ['rhub bundle build', 'app-X.Y.Z.tar.gz', 'Cryptographic Sign']
+        },
+        'node-human-approval': {
+          zone: '2. CI/CD Pipeline',
+          badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-400/40',
+          title: 'Human Approval (PR / Promote)',
+          desc: 'ขั้นตอนอนุมัติโดยผู้ดูแลระบบตามข้อกำหนดสถาปัตยกรรม ADR-0010 ก่อนอนุญาตให้เผยแพร่หรือเลื่อนระดับ Channel (staging / pilot / production)',
+          tags: ['PR / Promote', 'Maintainer Gate', 'ADR-0010']
+        },
+        'node-publish': {
+          zone: '2. CI/CD Pipeline',
+          badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-400/40',
+          title: 'Publish (Pipeline Account — Write Only)',
+          desc: 'อัปโหลดไฟล์ Bundle และอัปเดตไฟล์ชี้เวอร์ชันของแต่ละ Channel ขึ้นสู่ Cloud / GCS ด้วยสิทธิ์ Write Only เฉพาะบัญชี Pipeline',
+          tags: ['publish-bundle', 'publish-channel', 'Write Only']
+        },
+        'node-reports-store': {
+          zone: '3. Release Store (GCS)',
+          badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
+          title: 'reports/<site>/',
+          desc: 'พื้นที่เก็บรายงานสถิติผลการรันและสถานะ Heartbeat แยกตามไซต์หน้างาน โดยเครื่องหน้างานมีสิทธิ์เขียนเฉพาะโฟลเดอร์นี้ และ Hub อ่านแบบ Read Only',
+          tags: ['reports/<site>/', 'heartbeat', 'Write reports/ only']
+        },
+        'node-channels-store': {
+          zone: '3. Release Store (GCS)',
+          badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
+          title: 'apps/<app>/channels/',
+          desc: 'ไฟล์ JSON ระบุเวอร์ชันล่าสุดที่ได้รับอนุมัติสำหรับแต่ละสภาพแวดล้อม (staging / pilot / production) ให้เครื่องหน้างานดึงไปตรวจสอบแบบ Read Only',
+          tags: ['staging.json', 'pilot.json', 'production.json']
+        },
+        'node-bundles-store': {
+          zone: '3. Release Store (GCS)',
+          badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
+          title: 'apps/<app>/bundles/',
+          desc: 'จัดเก็บไฟล์แพ็กเกจ Release Bundle (.tar.gz) คู่กับลายเซ็นดิจิทัล เพื่อรับประกันความถูกต้องก่อนติดตั้งที่เครื่องหน้างาน',
+          tags: ['bundle.tar.gz', 'signature', 'sha256']
+        },
+        'node-site-operator': {
+          zone: '4. On-Premise Edge',
+          badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+          title: 'Site Operator (Manual Update Trigger)',
+          desc: 'ผู้ปฏิบัติงานหน้างานเป็นคนกดปุ่มสั่งอัปเดตด้วยตัวเอง (Agentless, ไม่มีระบบสั่งรันรีโมตจากภายนอก) เพื่อความปลอดภัยสูงสุดของสายการผลิต',
+          tags: ['Manual click', 'Agentless', 'On-Premise Control']
+        },
+        'node-cira-edge': {
+          zone: '4. On-Premise Edge',
+          badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+          title: 'CIRA CORE (Edge)',
+          desc: 'รันงานประมวลผลภาพหน้างานจาก current/flows/main.npj ร่วมกับสคริปต์กล้อง Python และบันทึกสถานะการทำงานลง heartbeat.json อย่างต่อเนื่อง',
+          tags: ['current/flows/main.npj', 'Python Camera', 'heartbeat.json']
+        },
+        'node-updater': {
+          zone: '4. On-Premise Edge',
+          badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+          title: 'Updater (update.py -u)',
+          desc: 'ตรวจสอบเวอร์ชันจากไฟล์ Channel ดาวน์โหลด Bundle จาก Release Store และตรวจสอบค่า Hash SHA-256 รวมถึงลายเซ็นดิจิทัลก่อนส่งต่อให้ Installer',
+          tags: ['update.py -u', 'Read Only GCS', 'Verify SHA256/Sig']
+        },
+        'node-installer': {
+          zone: '4. On-Premise Edge',
+          badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+          title: 'Installer (install.py)',
+          desc: 'แตกไฟล์เวอร์ชันใหม่ลงโฟลเดอร์ releases/<ver> ปรับแก้ path ภายในไฟล์ .npj ให้ตรงกับเครื่อง และสลับ Windows Junction (current) แบบ Atomic',
+          tags: ['install.py', 'releases/<ver>', 'Junction Swap']
+        },
+        'node-cira-control': {
+          zone: '4. On-Premise Edge',
+          badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40',
+          title: 'CIRA Control (site/cira_control.py)',
+          desc: 'รอจังหวะที่เครื่องว่างเพื่อปิด CIRA CORE อย่างปลอดภัย รีสตาร์ท ROS core เปิด CIRA CORE เวอร์ชันใหม่ และส่งรายงานผลกลับขึ้น reports/ เท่านั้น',
+          tags: ['cira_control.py', 'Safe Restart', 'ROS core', 'Write reports/ only']
+        },
+        'node-hub-console': {
+          zone: '5. Hub & Console',
+          badgeClass: 'bg-indigo-500/20 text-indigo-300 border-indigo-400/40',
+          title: 'Hub Service / Console (Read-Only Monitoring)',
+          desc: 'ดึงข้อมูลรายงานและ Heartbeat จาก reports/<site>/ แบบ Read Only มาจัดเก็บลง SQLite และแสดงผลผ่าน Web UI โดยไม่มีปุ่มสั่ง Deploy รีโมต',
+          tags: ['Read Only', 'SQLite Ingest', 'Web UI', 'No Deploy Button']
+        }
+      };
+
+      // ==================== LIFECYCLE SIMULATION STEPS ====================
+      const WORKFLOW_STEPS = [
+        {
+          title: 'ขั้นที่ 1/9: พัฒนา Flow & เทรนโมเดลบนเครื่อง Dev',
+          zones: ['1'],
+          nodes: ['node-cira-dev', 'node-model-store', 'node-git-repo'],
+          paths: ['path-export', 'path-save-npj'],
+          pills: []
+        },
+        {
+          title: 'ขั้นที่ 2/9: เปิด PR / ติด Tag เพื่อเริ่ม CI/CD Pipeline',
+          zones: ['1', '2'],
+          nodes: ['node-git-repo', 'node-ci-check'],
+          paths: ['path-pr-tag'],
+          pills: ['pill-pr-tag']
+        },
+        {
+          title: 'ขั้นที่ 3/9: ตรวจสอบโค้ดและประเมินความแม่นยำด้วย Golden Set',
+          zones: ['2'],
+          nodes: ['node-ci-check', 'node-golden-eval'],
+          paths: ['path-ci-1'],
+          pills: []
+        },
+        {
+          title: 'ขั้นที่ 4/9: สร้างชุดแพ็กเกจ Release Bundle และลงลายเซ็นดิจิทัล',
+          zones: ['2'],
+          nodes: ['node-golden-eval', 'node-build-sign'],
+          paths: ['path-ci-2'],
+          pills: []
+        },
+        {
+          title: 'ขั้นที่ 5/9: ผู้ดูแลอนุมัติ (ADR-0010) และ Publish ขึ้น Cloud / GCS',
+          zones: ['2', '3'],
+          nodes: ['node-build-sign', 'node-human-approval', 'node-publish', 'node-channels-store', 'node-bundles-store'],
+          paths: ['path-ci-3', 'path-ci-4', 'path-pub-channels', 'path-pub-bundles'],
+          pills: ['pill-write-ch', 'pill-write-bd']
+        },
+        {
+          title: 'ขั้นที่ 6/9: Site Operator กดอัปเดตเอง -> Updater ดึงและตรวจลายเซ็น',
+          zones: ['3', '4'],
+          nodes: ['node-site-operator', 'node-channels-store', 'node-bundles-store', 'node-updater'],
+          paths: ['path-manual-click', 'path-channels-updater', 'path-bundles-edge'],
+          pills: ['pill-ro-channels', 'pill-ro-bundles']
+        },
+        {
+          title: 'ขั้นที่ 7/9: Installer แตกไฟล์ ปรับ path .npj และสลับ Junction current',
+          zones: ['4'],
+          nodes: ['node-updater', 'node-installer'],
+          paths: ['path-upd-inst'],
+          pills: []
+        },
+        {
+          title: 'ขั้นที่ 8/9: CIRA Control รีสตาร์ทระบบเมื่อว่าง & ส่งรายงานกลับ reports/',
+          zones: ['4', '3'],
+          nodes: ['node-installer', 'node-cira-control', 'node-cira-edge', 'node-reports-store'],
+          paths: ['path-inst-ctrl', 'path-heartbeat', 'path-write-reports'],
+          pills: []
+        },
+        {
+          title: 'ขั้นที่ 9/9: Hub & Console ดึงรายงานและ Heartbeat ไปแสดงผล (Read Only)',
+          zones: ['3', '5'],
+          nodes: ['node-reports-store', 'node-hub-console'],
+          paths: ['path-reports-hub'],
+          pills: ['pill-ro-reports-top', 'pill-ro-hub-bottom']
+        }
+      ];
+
+      // ==================== PARTICLE DEFINITIONS ====================
+      const STREAM_CONFIGS = [
+        { pathId: 'path-export', color: '#38bdf8', filter: 'url(#glow-cyan)', count: 2, duration: 2200 },
+        { pathId: 'path-save-npj', color: '#38bdf8', filter: 'url(#glow-cyan)', count: 2, duration: 2200 },
+        { pathId: 'path-pr-tag', color: '#c084fc', filter: 'url(#glow-purple)', count: 1, duration: 1500 },
+        { pathId: 'path-ci-1', color: '#d8b4fe', filter: 'url(#glow-purple)', count: 1, duration: 950 },
+        { pathId: 'path-ci-2', color: '#d8b4fe', filter: 'url(#glow-purple)', count: 1, duration: 950 },
+        { pathId: 'path-ci-3', color: '#d8b4fe', filter: 'url(#glow-purple)', count: 1, duration: 950 },
+        { pathId: 'path-ci-4', color: '#d8b4fe', filter: 'url(#glow-purple)', count: 1, duration: 950 },
+        { pathId: 'path-pub-channels', color: '#c084fc', filter: 'url(#glow-purple)', count: 2, duration: 2000 },
+        { pathId: 'path-pub-bundles', color: '#c084fc', filter: 'url(#glow-purple)', count: 2, duration: 2000 },
+        { pathId: 'path-reports-hub', color: '#f1f5f9', filter: 'url(#glow-white)', count: 4, duration: 4800 },
+        { pathId: 'path-channels-updater', color: '#34d399', filter: 'url(#glow-emerald)', count: 2, duration: 2700 },
+        { pathId: 'path-bundles-edge', color: '#34d399', filter: 'url(#glow-emerald)', count: 2, duration: 2300 },
+        { pathId: 'path-manual-click', color: '#6ee7b7', filter: 'url(#glow-emerald)', count: 1, duration: 1800 },
+        { pathId: 'path-heartbeat', color: '#34d399', filter: 'url(#glow-emerald)', count: 1, duration: 1800 },
+        { pathId: 'path-upd-inst', color: '#6ee7b7', filter: 'url(#glow-emerald)', count: 1, duration: 950 },
+        { pathId: 'path-inst-ctrl', color: '#6ee7b7', filter: 'url(#glow-emerald)', count: 1, duration: 950 },
+        { pathId: 'path-write-reports', color: '#34d399', filter: 'url(#glow-emerald)', count: 4, duration: 4400 }
+      ];
+
+      // ==================== STATE ====================
+      let mode = 'live'; // 'live' | 'step'
+      let isPlaying = true;
+      let speedMultiplier = 1.0;
+      let activeZoneFilter = 'all';
+      let currentStepIndex = 0;
+      let fitScreen = true;
+      let simElapsed = 0;
+      let stepAutoTimer = 0;
+      let lastTimestamp = performance.now();
+
+      const svgNS = 'http://www.w3.org/2000/svg';
+      const particleLayer = document.getElementById('particleLayer');
+      const particles = [];
+
+      // Create SVG particles for each connector path
+      STREAM_CONFIGS.forEach((cfg) => {
+        const pathEl = document.getElementById(cfg.pathId);
+        if (!pathEl) return;
+        const totalLength = pathEl.getTotalLength();
+
+        for (let i = 0; i < cfg.count; i++) {
+          const g = document.createElementNS(svgNS, 'g');
+          g.setAttribute('filter', cfg.filter);
+
+          const halo = document.createElementNS(svgNS, 'circle');
+          halo.setAttribute('r', '5.5');
+          halo.setAttribute('fill', cfg.color);
+          halo.setAttribute('fill-opacity', '0.28');
+
+          const core = document.createElementNS(svgNS, 'circle');
+          core.setAttribute('r', '2.8');
+          core.setAttribute('fill', '#ffffff');
+
+          const mid = document.createElementNS(svgNS, 'circle');
+          mid.setAttribute('r', '3.8');
+          mid.setAttribute('fill', cfg.color);
+
+          g.appendChild(halo);
+          g.appendChild(mid);
+          g.appendChild(core);
+          particleLayer.appendChild(g);
+
+          particles.push({
+            el: g,
+            pathEl,
+            pathId: cfg.pathId,
+            totalLength,
+            duration: cfg.duration,
+            offset: i / cfg.count
+          });
+        }
+      });
+
+      // ==================== ANIMATION LOOP ====================
+      function isPathAllowed(pathId, pathEl) {
+        if (mode === 'step') {
+          return WORKFLOW_STEPS[currentStepIndex].paths.includes(pathId);
+        }
+        if (activeZoneFilter === 'all') return true;
+        const zones = (pathEl.getAttribute('data-zones') || '').split(',');
+        return zones.includes(activeZoneFilter);
+      }
+
+      function tick(now) {
+        const dt = Math.min(now - lastTimestamp, 80);
+        lastTimestamp = now;
+
+        if (isPlaying) {
+          simElapsed += dt * speedMultiplier;
+
+          if (mode === 'step') {
+            stepAutoTimer += dt * speedMultiplier;
+            if (stepAutoTimer >= 3600) {
+              stepAutoTimer = 0;
+              setStep((currentStepIndex + 1) % WORKFLOW_STEPS.length);
+            }
+          }
+        }
+
+        particles.forEach((p) => {
+          const allowed = isPathAllowed(p.pathId, p.pathEl);
+          if (!allowed) {
+            p.el.style.display = 'none';
+            return;
+          }
+          p.el.style.display = '';
+          const progress = ((simElapsed / p.duration) + p.offset) % 1;
+          const dist = progress * p.totalLength;
+          const pt = p.pathEl.getPointAtLength(dist);
+          p.el.setAttribute('transform', `translate(${pt.x.toFixed(1)}, ${pt.y.toFixed(1)})`);
+        });
+
+        requestAnimationFrame(tick);
+      }
+
+      requestAnimationFrame(tick);
+
+      // ==================== VISUAL HIGHLIGHTING ====================
+      const allZones = Array.from(document.querySelectorAll('.zone-box'));
+      const allNodes = Array.from(document.querySelectorAll('.node-card'));
+      const allPaths = Array.from(document.querySelectorAll('#connectorSvg path[id^="path-"]'));
+      const allPillsAndLabels = Array.from(document.querySelectorAll('.conn-pill, .conn-label'));
+
+      function updateVisualState() {
+        const stepBanner = document.getElementById('stepBanner');
+        const stepCounter = document.getElementById('stepCounter');
+
+        if (mode === 'step') {
+          const step = WORKFLOW_STEPS[currentStepIndex];
+          stepBanner.textContent = step.title;
+          stepBanner.className = 'text-purple-200 font-semibold truncate';
+          stepCounter.textContent = `${currentStepIndex + 1} / ${WORKFLOW_STEPS.length}`;
+
+          allZones.forEach((z) => {
+            const zid = z.getAttribute('data-zone');
+            z.classList.toggle('is-dimmed', !step.zones.includes(zid));
+          });
+
+          allNodes.forEach((n) => {
+            const active = step.nodes.includes(n.id);
+            n.classList.toggle('is-active', active);
+            n.classList.toggle('is-dimmed', !active);
+          });
+
+          allPaths.forEach((p) => {
+            const active = step.paths.includes(p.id);
+            p.classList.toggle('is-dimmed', !active);
+            p.style.strokeWidth = active ? '2.8' : '';
+          });
+
+          allPillsAndLabels.forEach((el) => {
+            if (el.id && step.pills.includes(el.id)) {
+              el.classList.remove('is-dimmed');
+              el.classList.add('is-lit');
+            } else {
+              const elZones = (el.getAttribute('data-zones') || '').split(',');
+              const matchZone = elZones.some((z) => step.zones.includes(z));
+              el.classList.toggle('is-dimmed', !matchZone);
+              el.classList.remove('is-lit');
+            }
+          });
+        } else {
+          // Live Mode
+          allNodes.forEach((n) => n.classList.remove('is-active'));
+          allPaths.forEach((p) => (p.style.strokeWidth = ''));
+          allPillsAndLabels.forEach((el) => el.classList.remove('is-lit'));
+
+          if (activeZoneFilter === 'all') {
+            stepBanner.textContent = 'คลิกที่กล่องใดก็ได้เพื่อดูรายละเอียด • ลูกศรจำลองการไหลของข้อมูลแบบ Real-time';
+            stepBanner.className = 'text-slate-300 font-medium truncate';
+            allZones.forEach((z) => z.classList.remove('is-dimmed'));
+            allNodes.forEach((n) => n.classList.remove('is-dimmed'));
+            allPaths.forEach((p) => p.classList.remove('is-dimmed'));
+            allPillsAndLabels.forEach((el) => el.classList.remove('is-dimmed'));
+          } else {
+            stepBanner.textContent = `กำลังโฟกัสโซนที่ ${activeZoneFilter} • คลิก "ทั้งหมด" เพื่อดูภาพรวม`;
+            stepBanner.className = 'text-sky-300 font-medium truncate';
+            allZones.forEach((z) => z.classList.toggle('is-dimmed', z.getAttribute('data-zone') !== activeZoneFilter));
+            allNodes.forEach((n) => n.classList.toggle('is-dimmed', n.getAttribute('data-zone') !== activeZoneFilter));
+            allPaths.forEach((p) => {
+              const pZones = (p.getAttribute('data-zones') || '').split(',');
+              p.classList.toggle('is-dimmed', !pZones.includes(activeZoneFilter));
+            });
+            allPillsAndLabels.forEach((el) => {
+              const elZones = (el.getAttribute('data-zones') || '').split(',');
+              el.classList.toggle('is-dimmed', !elZones.includes(activeZoneFilter));
+            });
+          }
+        }
+      }
+
+      function setStep(idx) {
+        currentStepIndex = (idx + WORKFLOW_STEPS.length) % WORKFLOW_STEPS.length;
+        updateVisualState();
+      }
+
+      // ==================== CONTROLS BINDING ====================
+      const btnModeLive = document.getElementById('btnModeLive');
+      const btnModeStep = document.getElementById('btnModeStep');
+      const stepNavGroup = document.getElementById('stepNavGroup');
+      const btnPlayPause = document.getElementById('btnPlayPause');
+      const iconPlayPause = document.getElementById('iconPlayPause');
+      const labelPlayPause = document.getElementById('labelPlayPause');
+      const statusDot = document.getElementById('statusDot');
+
+      btnModeLive.addEventListener('click', () => {
+        mode = 'live';
+        btnModeLive.className = 'px-2.5 py-1 rounded-md font-semibold bg-cyan-500/20 text-cyan-300 border border-cyan-400/40 transition';
+        btnModeStep.className = 'px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition';
+        stepNavGroup.classList.add('hidden');
+        stepNavGroup.classList.remove('inline-flex');
+        updateVisualState();
+      });
+
+      btnModeStep.addEventListener('click', () => {
+        mode = 'step';
+        stepAutoTimer = 0;
+        btnModeStep.className = 'px-2.5 py-1 rounded-md font-semibold bg-purple-500/25 text-purple-200 border border-purple-400/45 transition';
+        btnModeLive.className = 'px-2.5 py-1 rounded-md font-medium text-slate-400 hover:text-slate-200 transition';
+        stepNavGroup.classList.remove('hidden');
+        stepNavGroup.classList.add('inline-flex');
+        updateVisualState();
+      });
+
+      btnPlayPause.addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        document.body.classList.toggle('paused', !isPlaying);
+        iconPlayPause.textContent = isPlaying ? '⏸' : '▶';
+        labelPlayPause.textContent = isPlaying ? 'Pause' : 'Play';
+        statusDot.className = isPlaying
+          ? 'w-2.5 h-2.5 rounded-full bg-cyan-400 shadow-[0_0_10px_#38bdf8] shrink-0'
+          : 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24] shrink-0';
+      });
+
+      document.getElementById('btnPrevStep').addEventListener('click', () => {
+        stepAutoTimer = 0;
+        setStep(currentStepIndex - 1);
+      });
+
+      document.getElementById('btnNextStep').addEventListener('click', () => {
+        stepAutoTimer = 0;
+        setStep(currentStepIndex + 1);
+      });
+
+      document.getElementById('speedSelect').addEventListener('change', (e) => {
+        speedMultiplier = parseFloat(e.target.value) || 1.0;
+      });
+
+      // Zone Filter Pills
+      const zonePills = Array.from(document.querySelectorAll('.zone-pill'));
+      zonePills.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetZone = btn.getAttribute('data-zone-filter');
+          activeZoneFilter = targetZone;
+          if (mode === 'step') {
+            btnModeLive.click();
+          }
+          zonePills.forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle('ring-2', active);
+            b.classList.toggle('ring-white/70', active);
+          });
+          updateVisualState();
+        });
+      });
+
+      // Replay Entrance Choreography
+      document.getElementById('btnReplay').addEventListener('click', () => {
+        const animatedEls = document.querySelectorAll('.enter-anim');
+        animatedEls.forEach((el) => {
+          el.style.animation = 'none';
+          void el.offsetHeight;
+          el.style.animation = '';
+        });
+      });
+
+      // ==================== NODE INSPECTOR ====================
+      const inspectorDrawer = document.getElementById('inspectorDrawer');
+      const inspBadge = document.getElementById('inspBadge');
+      const inspTitle = document.getElementById('inspTitle');
+      const inspDesc = document.getElementById('inspDesc');
+      const inspMeta = document.getElementById('inspMeta');
+
+      allNodes.forEach((node) => {
+        node.addEventListener('click', () => {
+          const info = NODE_DETAILS[node.id];
+          if (!info) return;
+          inspBadge.textContent = info.zone;
+          inspBadge.className = `inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-full mb-1.5 border ${info.badgeClass}`;
+          inspTitle.textContent = info.title;
+          inspDesc.textContent = info.desc;
+          inspMeta.innerHTML = info.tags
+            .map((t) => `<span class="px-2 py-0.5 rounded bg-slate-800/90 border border-slate-700 text-slate-200">${t.replace(/</g, '&lt;').replace(/>/g, '&gt;')}</span>`)
+            .join('');
+          inspectorDrawer.classList.remove('hidden');
+        });
+      });
+
+      document.getElementById('btnCloseInspector').addEventListener('click', () => {
+        inspectorDrawer.classList.add('hidden');
+      });
+
+      // ==================== RESPONSIVE ARTBOARD SCALING ====================
+      const artboard = document.getElementById('artboard');
+      const artboardScaler = document.getElementById('artboardScaler');
+      const stageWrapper = document.getElementById('stageWrapper');
+      const btnZoomFit = document.getElementById('btnZoomFit');
+
+      function applyScale() {
+        const availWidth = Math.max(stageWrapper.clientWidth - 28, 300);
+        const scale = fitScreen ? Math.min(1, availWidth / 960) : 1;
+        artboard.style.transform = `scale(${scale})`;
+        artboardScaler.style.width = `${Math.round(960 * scale)}px`;
+        artboardScaler.style.height = `${Math.round(1708 * scale)}px`;
+        btnZoomFit.textContent = fitScreen ? '100% Size' : 'Fit Screen';
+      }
+
+      btnZoomFit.addEventListener('click', () => {
+        fitScreen = !fitScreen;
+        applyScale();
+      });
+
+      window.addEventListener('resize', applyScale);
+      applyScale();
+      updateVisualState();
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "models": [
+    {
+      "name": "shapes",
+      "version": "1",
+      "card": "models/cards/shapes-1.json",
+      "files": [
+        {
+          "path": "shapes-1/train.weights",
+          "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+          "size": 1024
+        }
+      ]
+    }
+  ]
+}

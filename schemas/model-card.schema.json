@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://release-hub.internal/schemas/model-card.schema.json",
+  "title": "AI Model Card",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "name",
+    "version",
+    "status",
+    "intended_use",
+    "risk_level",
+    "owner",
+    "classes",
+    "training",
+    "files",
+    "evaluation",
+    "known_limitations",
+    "approved_by",
+    "approved_at"
+  ],
+  "properties": {
+    "schema": { "type": "integer", "const": 1 },
+    "name": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$" },
+    "version": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+    "status": { "type": "string", "enum": ["experimental", "approved", "retired"] },
+    "intended_use": { "type": "string", "minLength": 1 },
+    "risk_level": { "type": "string", "enum": ["low", "medium", "high"] },
+    "owner": { "type": "string", "minLength": 1 },
+    "classes": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "training": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "dataset",
+        "family",
+        "input_size",
+        "iterations",
+        "avg_loss",
+        "cira_core_build",
+        "gpu",
+        "trained_by",
+        "trained_at",
+        "train_cfg_sha256"
+      ],
+      "properties": {
+        "dataset": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version", "manifest_sha256"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "version": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+            "manifest_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          }
+        },
+        "family": { "type": "string", "minLength": 1 },
+        "input_size": { "type": "integer", "minimum": 1 },
+        "iterations": { "type": "integer", "minimum": 1 },
+        "avg_loss": { "type": "number", "minimum": 0.0 },
+        "cira_core_build": { "type": "string", "minLength": 1 },
+        "gpu": { "type": "string", "minLength": 1 },
+        "trained_by": { "type": "string", "minLength": 1 },
+        "trained_at": { "type": "string", "minLength": 1 },
+        "train_cfg_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "files": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["path", "sha256"],
+        "properties": {
+          "path": { "type": "string", "minLength": 1 },
+          "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "size": { "type": "integer", "minimum": 0 }
+        }
+      }
+    },
+    "evaluation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["golden", "cira_core_build", "result", "threshold"],
+      "properties": {
+        "golden": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["name", "version", "manifest_sha256"],
+          "properties": {
+            "name": { "type": "string", "minLength": 1 },
+            "version": { "type": "string", "pattern": "^[1-9][0-9]*$" },
+            "manifest_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+          }
+        },
+        "cira_core_build": { "type": "string", "minLength": 1 },
+        "result": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["accuracy", "per_class"],
+          "properties": {
+            "accuracy": { "type": "number", "minimum": 0.0, "maximum": 1.0 },
+            "per_class": {
+              "type": "object",
+              "additionalProperties": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+            }
+          }
+        },
+        "threshold": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["per_class_min"],
+          "properties": {
+            "per_class_min": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+          }
+        },
+        "baseline": {
+          "type": ["object", "null"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "type": "string" },
+            "version": { "type": "string" },
+            "accuracy": { "type": ["number", "null"] },
+            "regression_reason": { "type": ["string", "null"] }
+          }
+        }
+      }
+    },
+    "known_limitations": { "type": "string", "minLength": 1 },
+    "approved_by": { "type": ["string", "null"] },
+    "approved_at": { "type": ["string", "null"] }
+  }
+}

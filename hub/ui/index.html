@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Release Hub — ศูนย์ติดตามรุ่นและกำกับดูแล AI</title>
+  <link rel="stylesheet" href="/ui/app.css">
+</head>
+<body>
+  <div class="hub-layout">
+    <aside class="hub-chrome" aria-label="แถบนำทางหลัก">
+      <div class="hub-brand">Release Hub</div>
+      <div class="app-switcher">
+        <label for="app-selector">งาน CiRA CORE</label>
+        <select id="app-selector" class="app-select"></select>
+      </div>
+      <nav>
+        <ul class="nav-menu">
+          <li><a href="/" data-nav="overview" class="nav-link">ภาพรวมจุดติดตั้ง</a></li>
+          <li><a href="/releases" data-nav="releases" class="nav-link">รุ่นทั้งหมด</a></li>
+          <li><a href="/models" data-nav="models" class="nav-link">Model และ Dataset</a></li>
+          <li><a href="/events" data-nav="events" class="nav-link">ประวัติเหตุการณ์</a></li>
+        </ul>
+      </nav>
+    </aside>
+
+    <div class="hub-main">
+      <header class="hub-topbar">
+        <div id="breadcrumb" class="breadcrumb">ภาพรวมจุดติดตั้ง</div>
+        <span class="readonly-pill">ดูอย่างเดียว</span>
+      </header>
+      <main id="hub-view" class="hub-content" aria-live="polite"></main>
+    </div>
+  </div>
+  <script src="/ui/app.js"></script>
+</body>
+</html>

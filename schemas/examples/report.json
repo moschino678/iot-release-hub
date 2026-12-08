@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "report_id": "20261201T023000Z-install",
+  "app": "box-inspect",
+  "site": "plant-a-line-1",
+  "channel": "pilot",
+  "action": "install",
+  "result": "success",
+  "from_version": "0.1.6",
+  "to_version": "0.2.0",
+  "current_version": "0.2.0",
+  "cira_core_build": "1.9.4@260516",
+  "source": "store",
+  "channel_verified": true,
+  "restart_required": false,
+  "started_at": "2026-12-01T02:28:00Z",
+  "finished_at": "2026-12-01T02:30:00Z",
+  "windows_user": "PLANT-A\\operator1",
+  "failed_step": null,
+  "error_code": null,
+  "drift": []
+}

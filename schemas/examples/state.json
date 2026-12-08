@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "app": "box-inspect",
+  "current": "0.2.0",
+  "previous": "0.1.6",
+  "updated_at": "2026-12-01T02:30:00Z",
+  "in_progress": null,
+  "history": [
+    {
+      "version": "0.1.6",
+      "action": "install",
+      "at": "2026-11-24T07:00:00Z"
+    },
+    {
+      "version": "0.2.0",
+      "action": "install",
+      "at": "2026-12-01T02:30:00Z"
+    }
+  ]
+}

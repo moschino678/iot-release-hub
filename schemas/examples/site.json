@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "site": "plant-a-line-1",
+  "channel": "pilot",
+  "owner": "somchai.p",
+  "description": "สายการผลิตบรรจุภัณฑ์ A1",
+  "params": {
+    "camera_index": 0
+  }
+}

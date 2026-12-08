@@ -1,0 +1,44 @@
+[build-system]
+requires = ["setuptools>=65.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "release-hub"
+version = "0.1.0"
+description = "Enterprise Release Management, Fleet Visibility, and AI Governance Platform for CiRA CORE"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "jsonschema>=4.18.0",
+]
+
+[project.optional-dependencies]
+hub = [
+    "fastapi>=0.109.0",
+    "uvicorn>=0.27.0",
+]
+dev = [
+    "pytest>=7.4.0",
+    "ruff>=0.3.0",
+    "httpx>=0.26.0",
+    "fastapi>=0.109.0",
+    "uvicorn>=0.27.0",
+]
+
+[project.scripts]
+rhub = "release_hub.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+include = ["release_hub*", "release_hub_runtime*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "UP", "B"]

@@ -1,0 +1,36 @@
+# Azure Pipelines Template for Rolling Back a Channel Pointer (FR-P7)
+parameters:
+  - name: app
+    type: string
+  - name: channel
+    type: string
+    values:
+      - staging
+      - pilot
+      - production
+  - name: version
+    type: string
+  - name: notes
+    type: string
+    default: "ย้อนรุ่นตามการอนุมัติผ่านระบบกลาง"
+  - name: buildPool
+    type: string
+    default: cira-build
+  - name: store
+    type: string
+
+stages:
+  - stage: RollbackChannel
+    displayName: "Rollback ${{ parameters.channel }} to ${{ parameters.version }}"
+    jobs:
+      - deployment: ApproveRollback
+        environment: ${{ parameters.channel }}
+        pool:
+          name: ${{ parameters.buildPool }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - script: |
+                    rhub store publish-channel "${{ parameters.channel }}" "${{ parameters.version }}" --app "${{ parameters.app }}" --store "${{ parameters.store }}" --rollback --notes "${{ parameters.notes }}" --published-by "$(Build.RequestedFor)" --pipeline-run "$(System.CollectionUri)$(System.TeamProject)/_build/results?buildId=$(Build.BuildId)"
+                  displayName: "Publish Rollback Pointer to Channel"

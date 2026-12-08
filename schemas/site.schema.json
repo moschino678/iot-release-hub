@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://release-hub.internal/schemas/site.schema.json",
+  "title": "Application Site Configuration",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "site", "channel"],
+  "properties": {
+    "schema": { "type": "integer", "const": 1 },
+    "site": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$" },
+    "channel": { "type": "string", "enum": ["staging", "pilot", "production"] },
+    "owner": { "type": ["string", "null"] },
+    "description": { "type": ["string", "null"] },
+    "params": { "type": "object" }
+  }
+}

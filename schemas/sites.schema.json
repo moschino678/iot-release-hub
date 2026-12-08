@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://release-hub.internal/schemas/sites.schema.json",
+  "title": "Store Sites Inventory",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "app", "updated_at", "sites"],
+  "properties": {
+    "schema": { "type": "integer", "const": 1 },
+    "app": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$" },
+    "updated_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T.*Z$" },
+    "sites": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["site", "channel"],
+        "properties": {
+          "site": { "type": "string", "pattern": "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$" },
+          "channel": { "type": "string", "enum": ["staging", "pilot", "production"] },
+          "owner": { "type": ["string", "null"] },
+          "description": { "type": ["string", "null"] }
+        }
+      }
+    }
+  }
+}

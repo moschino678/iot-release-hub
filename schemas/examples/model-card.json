@@ -1,0 +1,55 @@
+{
+  "schema": 1,
+  "name": "shapes",
+  "version": "1",
+  "status": "approved",
+  "intended_use": "ตรวจจับกล่องและลูกบอลบนสายพานบรรจุ ห้ามใช้กับงานคัดแยกชิ้นส่วนความปลอดภัย",
+  "risk_level": "low",
+  "owner": "nattapong.k",
+  "classes": ["box", "ball"],
+  "training": {
+    "dataset": {
+      "name": "box-detect",
+      "version": "3",
+      "manifest_sha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    "family": "V4-tiny",
+    "input_size": 416,
+    "iterations": 1200,
+    "avg_loss": 0.04,
+    "cira_core_build": "1.9.4@260516",
+    "gpu": "NVIDIA GeForce RTX 4050 Laptop GPU",
+    "trained_by": "trainer.a",
+    "trained_at": "2026-11-24",
+    "train_cfg_sha256": "abcdef0123456789abcdef0123456789abcdef0123456789abcdef0123456789"
+  },
+  "files": [
+    {
+      "path": "shapes-1/train.weights",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 1024
+    }
+  ],
+  "evaluation": {
+    "golden": {
+      "name": "shapes-golden",
+      "version": "1",
+      "manifest_sha256": "fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+    },
+    "cira_core_build": "1.9.4@260516",
+    "result": {
+      "accuracy": 1.0,
+      "per_class": {
+        "box": 1.0,
+        "ball": 1.0
+      }
+    },
+    "threshold": {
+      "per_class_min": 0.95
+    },
+    "baseline": null
+  },
+  "known_limitations": "ความแม่นยำลดลงเมื่อแสงย้อนจากหน้าต่างด้านตะวันตกโดยตรง",
+  "approved_by": "qa.approver",
+  "approved_at": "2026-11-25"
+}

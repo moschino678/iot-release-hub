@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IoT Release Hub: Baseline Architecture</title>
+<style>
+html, body { margin: 0; background: #F3F5F8; }
+body { display: flex; justify-content: center; }
+svg { width: 100%; max-width: 1920px; height: auto; display: block; }
+@media print { @page { size: A3 landscape; margin: 8mm; } }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="t d" font-family="IBM Plex Sans Thai, Leelawadee UI, Noto Sans Thai, Segoe UI, sans-serif">
+<title id="t">IoT Release Hub: Baseline Architecture</title>
+<desc id="d">ภาพสถาปัตยกรรมสี่ชั้น: ผู้ใช้ส่งงานและอนุมัติใน Azure DevOps ซึ่งเขียน bundle และไฟล์ประกาศรุ่นลง Release Store เครื่องหน้างานอ่านรุ่นที่ประกาศและเขียนรายงานกลับ Hub อ่านจาก Release Store เพื่อแสดงผล ไม่มีการเชื่อมต่อขาเข้าสู่เครือข่ายการผลิต</desc>
+<defs>
+<marker id="m-brand" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#0A6B62"/></marker>
+<marker id="m-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#14693B"/></marker>
+<marker id="m-vio" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1L9 5L1 9z" fill="#533FAD"/></marker>
+<symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/></symbol>
+<symbol id="i-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+<symbol id="i-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.600000 8 7"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+<symbol id="i-loop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-3-6.200000M20 4v4h-4"/></symbol>
+<symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.700000 3.600000 3 8 3s8-1.300000 8-3V6M4 12c0 1.700000 3.600000 3 8 3s8-1.300000 8-3"/></symbol>
+<symbol id="i-screen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+<symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+<symbol id="i-gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600000 5.600000l2.100000 2.100000M16.300000 16.300000l2.100000 2.100000M5.600000 18.400000l2.100000-2.100000M16.300000 7.700000l2.100000-2.100000"/></symbol>
+<symbol id="i-branch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.500000"/><circle cx="6" cy="19" r="2.500000"/><circle cx="18" cy="8" r="2.500000"/><path d="M6 7.500000v9M18 10.500000c0 4-6 3-11.500000 6"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></symbol>
+<symbol id="i-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.500000" cy="6" r="1"/><circle cx="4.500000" cy="12" r="1"/><circle cx="4.500000" cy="18" r="1"/></symbol>
+<symbol id="i-hand" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11V5a1.500000 1.500000 0 0 1 3 0v5M12 10V7.500000a1.500000 1.500000 0 0 1 3 0V11M15 11V9.500000a1.500000 1.500000 0 0 1 3 0V15a6 6 0 0 1-6 6h-1a6 6 0 0 1-5-3l-2.500000-4.500000a1.500000 1.500000 0 0 1 2.500000-1.500000L9 14"/></symbol>
+<symbol id="i-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v16M6 14l6 6 6-6"/></symbol>
+<symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4M6 10l6-6 6 6"/></symbol>
+<symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16M14 6l6 6-6 6"/></symbol>
+</defs>
+<rect x="0" y="0" width="1600" height="900" rx="0" fill="#F2F6F5"/>
+<text x="16" y="44" font-size="24" font-weight="600" fill="#0C1D1B" text-anchor="start">IoT Release Hub</text>
+<text x="16" y="70" font-size="16" font-weight="600" fill="#0A6B62" text-anchor="start">Baseline Architecture</text>
+<text x="16" y="94" font-size="13" font-weight="400" fill="#495E5B" text-anchor="start">ควบคุมเวอร์ชันและปล่อยงาน</text>
+<text x="16" y="112" font-size="13" font-weight="400" fill="#495E5B" text-anchor="start">CiRA CORE ไปทุกจุดติดตั้ง</text>
+<rect x="16" y="180" width="204" height="150" rx="8" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<text x="32" y="206" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">สัญลักษณ์</text>
+<line x1="32" y1="232" x2="76" y2="232" stroke="#0A6B62" stroke-width="2.5" marker-end="url(#m-brand)"/>
+<text x="88" y="236" font-size="12" font-weight="400" fill="#0C1D1B" text-anchor="start">การไหลของ release</text>
+<line x1="32" y1="262" x2="76" y2="262" stroke="#14693B" stroke-width="2.5" marker-end="url(#m-ok)"/>
+<text x="88" y="266" font-size="12" font-weight="400" fill="#0C1D1B" text-anchor="start">รายงานจากหน้างาน</text>
+<line x1="32" y1="292" x2="76" y2="292" stroke="#533FAD" stroke-width="2.5" marker-end="url(#m-vio)"/>
+<text x="88" y="296" font-size="12" font-weight="400" fill="#0C1D1B" text-anchor="start">อ่านเพื่อแสดงผล</text>
+<line x1="32" y1="314" x2="76" y2="314" stroke="#495E5B" stroke-width="1.5" stroke-dasharray="7 6"/>
+<text x="88" y="318" font-size="12" font-weight="400" fill="#0C1D1B" text-anchor="start">ขอบเขตเครือข่าย</text>
+<use href="#i-down" x="16" y="358" width="26" height="26" color="#14693B"/>
+<text x="52" y="372" font-size="13" font-weight="600" fill="#14693B" text-anchor="start">เครื่องหน้างานดึงเอง</text>
+<text x="52" y="390" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">ไม่มี agent ไม่มี port ขาเข้า</text>
+<use href="#i-hand" x="16" y="416" width="26" height="26" color="#14693B"/>
+<text x="52" y="430" font-size="13" font-weight="600" fill="#14693B" text-anchor="start">คนกด สคริปต์ทำ</text>
+<text x="52" y="448" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">ไม่ auto deploy</text>
+<use href="#i-flag" x="16" y="474" width="26" height="26" color="#14693B"/>
+<text x="52" y="488" font-size="13" font-weight="600" fill="#14693B" text-anchor="start">อนุมัติที่เดียว</text>
+<text x="52" y="506" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">ใน pipeline เท่านั้น</text>
+<use href="#i-shield" x="16" y="532" width="26" height="26" color="#14693B"/>
+<text x="52" y="546" font-size="13" font-weight="600" fill="#14693B" text-anchor="start">ตรวจทุกไฟล์ด้วย sha256</text>
+<text x="52" y="564" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">ไม่ตรงแล้วปฏิเสธ รุ่นเดิมยังอยู่</text>
+<use href="#i-list" x="16" y="590" width="26" height="26" color="#14693B"/>
+<text x="52" y="604" font-size="13" font-weight="600" fill="#14693B" text-anchor="start">ตามรอยได้ทุกขั้น</text>
+<text x="52" y="622" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">จากจุดติดตั้งถึง dataset</text>
+<text x="16" y="868" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">RH-DES-013 · รุ่น 0.1 · ร่าง</text>
+<text x="16" y="886" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">ทดสอบกับ CiRA CORE 1.9.4@260516</text>
+<rect x="236" y="16" width="1064" height="96" rx="10" fill="#FFFFFF" stroke="#14693B" stroke-width="1.5"/>
+<rect x="252" y="30" width="34" height="34" rx="6" fill="#0A1F1C"/>
+<text x="269" y="54" font-size="20" font-weight="600" fill="#FFFFFF" text-anchor="middle">1</text>
+<text x="298" y="48" font-size="18" font-weight="600" fill="#14693B" text-anchor="start">ผู้ใช้และจุดเข้าใช้งาน</text>
+<text x="298" y="72" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">ทุกคนยืนยันตัวตนด้วยบัญชีองค์กร</text>
+<rect x="536" y="28" width="180" height="72" rx="6" fill="#F2F6F5" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-user" x="548" y="48" width="30" height="30" color="#14693B"/>
+<text x="588" y="58" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">Developer</text>
+<text x="588" y="78" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">เครื่อง dev + CiRA CORE</text>
+<rect x="728" y="28" width="180" height="72" rx="6" fill="#F2F6F5" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-chip" x="740" y="48" width="30" height="30" color="#14693B"/>
+<text x="780" y="58" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">Model trainer</text>
+<text x="780" y="78" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">DeepTrain + rhub</text>
+<rect x="920" y="28" width="180" height="72" rx="6" fill="#F2F6F5" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-flag" x="932" y="48" width="30" height="30" color="#14693B"/>
+<text x="972" y="58" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">Release approver</text>
+<text x="972" y="78" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">อนุมัติทีละกลุ่ม</text>
+<rect x="1112" y="28" width="180" height="72" rx="6" fill="#F2F6F5" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-screen" x="1124" y="48" width="30" height="30" color="#14693B"/>
+<text x="1164" y="58" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">Supervisor</text>
+<text x="1164" y="78" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">Site owner · ดูรุ่นทุกจุด</text>
+<line x1="626" y1="114" x2="626" y2="176" stroke="#0A6B62" stroke-width="2.5" marker-end="url(#m-brand)"/>
+<text x="636" y="170" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">Git / Pull request</text>
+<line x1="818" y1="114" x2="818" y2="176" stroke="#0A6B62" stroke-width="2.5" marker-end="url(#m-brand)"/>
+<text x="828" y="170" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">model card ผ่าน PR</text>
+<line x1="1010" y1="114" x2="1010" y2="176" stroke="#0A6B62" stroke-width="2.5" marker-end="url(#m-brand)"/>
+<text x="1020" y="170" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">อนุมัติใน pipeline</text>
+<line x1="236" y1="146" x2="1300" y2="146" stroke="#495E5B" stroke-width="1.5" stroke-dasharray="7 6"/>
+<rect x="252" y="134" width="235.39999999999998" height="24" rx="4" fill="#F2F6F5"/>
+<use href="#i-lock" x="260" y="137" width="18" height="18" color="#495E5B"/>
+<text x="284" y="151" font-size="13" font-weight="600" fill="#495E5B" text-anchor="start">เครือข่ายองค์กร (HTTPS + SSO)</text>
+<rect x="236" y="180" width="1064" height="290" rx="10" fill="#FFFFFF" stroke="#0A1F1C" stroke-width="1.5"/>
+<rect x="252" y="196" width="34" height="34" rx="6" fill="#0A1F1C"/>
+<text x="269" y="220" font-size="20" font-weight="600" fill="#FFFFFF" text-anchor="middle">2</text>
+<text x="252" y="262" font-size="18" font-weight="600" fill="#14693B" text-anchor="start">แพลตฟอร์ม</text>
+<text x="252" y="288" font-size="18" font-weight="600" fill="#14693B" text-anchor="start">ควบคุม release</text>
+<text x="252" y="314" font-size="14" font-weight="600" fill="#14693B" text-anchor="start">(Azure DevOps)</text>
+<use href="#i-branch" x="252" y="340" width="22" height="22" color="#495E5B"/>
+<text x="284" y="356" font-size="14" font-weight="400" fill="#495E5B" text-anchor="start">Repos</text>
+<use href="#i-gear" x="252" y="374" width="22" height="22" color="#495E5B"/>
+<text x="284" y="390" font-size="14" font-weight="400" fill="#495E5B" text-anchor="start">Pipelines</text>
+<use href="#i-flag" x="252" y="408" width="22" height="22" color="#495E5B"/>
+<text x="284" y="424" font-size="14" font-weight="400" fill="#495E5B" text-anchor="start">Environments</text>
+<rect x="436" y="196" width="284" height="258" rx="8" fill="#FFFFFF" stroke="#14693B" stroke-width="1.5"/>
+<path d="M436 204a8 8 0 0 1 8-8h268a8 8 0 0 1 8 8v20h-284z" fill="#14693B"/>
+<text x="578.0" y="216" font-size="13" font-weight="600" fill="#FFFFFF" text-anchor="middle">ความสามารถหลักของการออกรุ่น</text>
+<rect x="444" y="234" width="268" height="38" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-check" x="454" y="243" width="20" height="20" color="#0A6B62"/>
+<text x="484" y="258" font-size="13" font-weight="400" fill="#0C1D1B" text-anchor="start">ตรวจ flow และโค้ดทุก PR</text>
+<rect x="444" y="277" width="268" height="38" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-chip" x="454" y="286" width="20" height="20" color="#0A6B62"/>
+<text x="484" y="301" font-size="13" font-weight="400" fill="#0C1D1B" text-anchor="start">ทดสอบ model ด้วยชุดภาพมาตรฐาน</text>
+<rect x="444" y="320" width="268" height="38" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-box" x="454" y="329" width="20" height="20" color="#0A6B62"/>
+<text x="484" y="344" font-size="13" font-weight="400" fill="#0C1D1B" text-anchor="start">สร้าง bundle + manifest (sha256)</text>
+<rect x="444" y="363" width="268" height="38" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-flag" x="454" y="372" width="20" height="20" color="#0A6B62"/>
+<text x="484" y="387" font-size="13" font-weight="400" fill="#0C1D1B" text-anchor="start">อนุมัติ: staging → pilot → production</text>
+<rect x="444" y="406" width="268" height="38" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-loop" x="454" y="415" width="20" height="20" color="#0A6B62"/>
+<text x="484" y="430" font-size="13" font-weight="400" fill="#0C1D1B" text-anchor="start">ประกาศรุ่น · ย้อนรุ่นของกลุ่ม</text>
+<rect x="732" y="196" width="284" height="258" rx="8" fill="#FFFFFF" stroke="#14693B" stroke-width="1.5"/>
+<path d="M732 204a8 8 0 0 1 8-8h268a8 8 0 0 1 8 8v20h-284z" fill="#14693B"/>
+<text x="874.0" y="216" font-size="13" font-weight="600" fill="#FFFFFF" text-anchor="middle">ความสามารถร่วมและการกำกับดูแล</text>
+<rect x="740" y="234" width="268" height="38" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-user" x="750" y="243" width="20" height="20" color="#0A6B62"/>
+<text x="780" y="258" font-size="13" font-weight="400" fill="#0C1D1B" text-anchor="start">แยกหน้าที่: ผู้เปิดไม่ใช่ผู้อนุมัติ</text>
+<rect x="740" y="277" width="268" height="38" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-doc" x="750" y="286" width="20" height="20" color="#0A6B62"/>
+<text x="780" y="301" font-size="13" font-weight="400" fill="#0C1D1B" text-anchor="start">ทะเบียน model และ model card</text>
+<rect x="740" y="320" width="268" height="38" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-db" x="750" y="329" width="20" height="20" color="#0A6B62"/>
+<text x="780" y="344" font-size="13" font-weight="400" fill="#0C1D1B" text-anchor="start">ทะเบียน dataset (แก้ไม่ได้)</text>
+<rect x="740" y="363" width="268" height="38" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-list" x="750" y="372" width="20" height="20" color="#0A6B62"/>
+<text x="780" y="387" font-size="13" font-weight="400" fill="#0C1D1B" text-anchor="start">Traceability ถึงกรณีทดสอบ</text>
+<rect x="740" y="406" width="268" height="38" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-shield" x="750" y="415" width="20" height="20" color="#0A6B62"/>
+<text x="780" y="430" font-size="13" font-weight="400" fill="#0C1D1B" text-anchor="start">ประวัติการอนุมัติเพื่อการตรวจสอบ</text>
+<rect x="1028" y="196" width="256" height="258" rx="8" fill="#FFFFFF" stroke="#14693B" stroke-width="1.5"/>
+<path d="M1028 204a8 8 0 0 1 8-8h240a8 8 0 0 1 8 8v20h-256z" fill="#14693B"/>
+<text x="1156" y="216" font-size="13" font-weight="600" fill="#FFFFFF" text-anchor="middle">เครื่อง build</text>
+<use href="#i-screen" x="1136" y="238" width="40" height="40" color="#0A6B62"/>
+<text x="1156" y="300" font-size="14" font-weight="600" fill="#0C1D1B" text-anchor="middle">Windows + CiRA CORE</text>
+<text x="1156" y="320" font-size="12" font-weight="400" fill="#495E5B" text-anchor="middle">รัน flow ทดสอบ model</text>
+<text x="1156" y="338" font-size="12" font-weight="400" fill="#495E5B" text-anchor="middle">เครื่องเดียวที่มี agent</text>
+<line x1="1044" y1="354" x2="1268" y2="354" stroke="#CBDAD6" stroke-dasharray="3 4"/>
+<use href="#i-db" x="1048" y="366" width="24" height="24" color="#495E5B"/>
+<text x="1082" y="376" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">Model store</text>
+<text x="1082" y="392" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">ไฟล์ model อ้างด้วย sha256</text>
+<use href="#i-db" x="1048" y="410" width="24" height="24" color="#495E5B"/>
+<text x="1082" y="420" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">Dataset store</text>
+<text x="1082" y="436" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">เวอร์ชันที่แก้ไม่ได้</text>
+<line x1="578" y1="472" x2="578" y2="516" stroke="#0A6B62" stroke-width="2.5" marker-end="url(#m-brand)"/>
+<text x="592" y="500" font-size="13" font-weight="600" fill="#0A6B62" text-anchor="start">เขียน bundle และไฟล์ประกาศรุ่น หลังอนุมัติเท่านั้น</text>
+<rect x="236" y="520" width="1064" height="84" rx="10" fill="#DBF3F0" stroke="#0A6B62" stroke-width="1.5"/>
+<rect x="252" y="545" width="34" height="34" rx="6" fill="#0A1F1C"/>
+<text x="269" y="569" font-size="20" font-weight="600" fill="#FFFFFF" text-anchor="middle">3</text>
+<text x="298" y="556" font-size="20" font-weight="600" fill="#0A6B62" text-anchor="start">Release Store</text>
+<text x="298" y="578" font-size="12" font-weight="400" fill="#0C1D1B" text-anchor="start">โฟลเดอร์แชร์ภายใน · ตัวกลางเดียว</text>
+<rect x="520" y="534" width="174" height="56" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<text x="532" y="556" font-size="13" font-weight="500" fill="#0A6B62" text-anchor="start" font-family="IBM Plex Mono, Consolas, monospace">bundles/</text>
+<text x="532" y="576" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">ทุก release + sha256</text>
+<rect x="706" y="534" width="174" height="56" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<text x="718" y="556" font-size="13" font-weight="500" fill="#0A6B62" text-anchor="start" font-family="IBM Plex Mono, Consolas, monospace">channels/</text>
+<text x="718" y="576" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">รุ่นที่แต่ละกลุ่มควรใช้</text>
+<rect x="892" y="534" width="174" height="56" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<text x="904" y="556" font-size="13" font-weight="500" fill="#0A6B62" text-anchor="start" font-family="IBM Plex Mono, Consolas, monospace">reports/</text>
+<text x="904" y="576" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">ใครติดตั้งอะไร เมื่อไร</text>
+<use href="#i-shield" x="1086" y="536" width="26" height="26" color="#0A6B62"/>
+<text x="1120" y="548" font-size="12" font-weight="600" fill="#0A6B62" text-anchor="start">สิทธิ์ตามบัญชี</text>
+<text x="1120" y="566" font-size="11" font-weight="400" fill="#0C1D1B" text-anchor="start">pipeline เขียน</text>
+<text x="1120" y="582" font-size="11" font-weight="400" fill="#0C1D1B" text-anchor="start">หน้างานอ่าน · Hub อ่าน</text>
+<line x1="236" y1="636" x2="1300" y2="636" stroke="#495E5B" stroke-width="1.5" stroke-dasharray="7 6"/>
+<rect x="252" y="624" width="321.2" height="24" rx="4" fill="#F2F6F5"/>
+<use href="#i-lock" x="260" y="627" width="18" height="18" color="#495E5B"/>
+<text x="284" y="641" font-size="13" font-weight="600" fill="#495E5B" text-anchor="start">เครือข่ายการผลิต · ไม่มีการเชื่อมต่อขาเข้า</text>
+<line x1="567" y1="606" x2="567" y2="686" stroke="#0A6B62" stroke-width="2.5" marker-end="url(#m-brand)"/>
+<line x1="595" y1="690" x2="595" y2="610" stroke="#14693B" stroke-width="2.5" marker-end="url(#m-ok)"/>
+<line x1="851" y1="606" x2="851" y2="686" stroke="#0A6B62" stroke-width="2.5" marker-end="url(#m-brand)"/>
+<line x1="879" y1="690" x2="879" y2="610" stroke="#14693B" stroke-width="2.5" marker-end="url(#m-ok)"/>
+<line x1="1135" y1="606" x2="1135" y2="686" stroke="#0A6B62" stroke-width="2.5" marker-end="url(#m-brand)"/>
+<line x1="1163" y1="690" x2="1163" y2="610" stroke="#14693B" stroke-width="2.5" marker-end="url(#m-ok)"/>
+<text x="841" y="672" font-size="12" font-weight="600" fill="#0A6B62" text-anchor="end">อ่านรุ่นที่ประกาศ</text>
+<text x="891" y="672" font-size="12" font-weight="600" fill="#14693B" text-anchor="start">สร้างไฟล์รายงาน</text>
+<rect x="236" y="690" width="1064" height="194" rx="10" fill="#FFFFFF" stroke="#14693B" stroke-width="1.5"/>
+<rect x="252" y="706" width="34" height="34" rx="6" fill="#0A1F1C"/>
+<text x="269" y="730" font-size="20" font-weight="600" fill="#FFFFFF" text-anchor="middle">4</text>
+<text x="252" y="772" font-size="18" font-weight="600" fill="#14693B" text-anchor="start">จุดติดตั้ง</text>
+<text x="252" y="796" font-size="13" font-weight="600" fill="#14693B" text-anchor="start">เครื่อง Windows หน้างาน</text>
+<text x="252" y="818" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">ผู้ใช้ sign in ค้างไว้</text>
+<text x="252" y="838" font-size="12" font-weight="400" fill="#495E5B" text-anchor="start">ทำงานต่อได้แม้ส่วนกลางล่ม</text>
+<rect x="446" y="704" width="270" height="166" rx="8" fill="#F2F6F5" stroke="#CBDAD6" stroke-width="1"/>
+<text x="460" y="728" font-size="14" font-weight="600" fill="#0C1D1B" text-anchor="start">กลุ่ม staging</text>
+<text x="702" y="728" font-size="12" font-weight="400" fill="#495E5B" text-anchor="end">เครื่อง dev</text>
+<rect x="456" y="740" width="250" height="56" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-hand" x="466" y="754" width="28" height="28" color="#0A6B62"/>
+<text x="504" y="764" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">Updater</text>
+<text x="504" y="782" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">เปิดเมื่อมีคนกด · ย้อนกลับเอง</text>
+<rect x="456" y="804" width="250" height="56" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-gear" x="466" y="818" width="28" height="28" color="#14693B"/>
+<text x="504" y="828" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">CiRA CORE + flow</text>
+<text x="504" y="846" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">เปิดเองหลัง sign in · heartbeat</text>
+<rect x="730" y="704" width="270" height="166" rx="8" fill="#F2F6F5" stroke="#CBDAD6" stroke-width="1"/>
+<text x="744" y="728" font-size="14" font-weight="600" fill="#0C1D1B" text-anchor="start">กลุ่ม pilot</text>
+<text x="986" y="728" font-size="12" font-weight="400" fill="#495E5B" text-anchor="end">จุดนำร่อง</text>
+<rect x="740" y="740" width="250" height="56" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-hand" x="750" y="754" width="28" height="28" color="#0A6B62"/>
+<text x="788" y="764" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">Updater</text>
+<text x="788" y="782" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">เปิดเมื่อมีคนกด · ย้อนกลับเอง</text>
+<rect x="740" y="804" width="250" height="56" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-gear" x="750" y="818" width="28" height="28" color="#14693B"/>
+<text x="788" y="828" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">CiRA CORE + flow</text>
+<text x="788" y="846" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">เปิดเองหลัง sign in · heartbeat</text>
+<rect x="1014" y="704" width="270" height="166" rx="8" fill="#F2F6F5" stroke="#CBDAD6" stroke-width="1"/>
+<text x="1028" y="728" font-size="14" font-weight="600" fill="#0C1D1B" text-anchor="start">กลุ่ม production</text>
+<text x="1270" y="728" font-size="12" font-weight="400" fill="#495E5B" text-anchor="end">จุดที่เหลือ</text>
+<rect x="1024" y="740" width="250" height="56" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-hand" x="1034" y="754" width="28" height="28" color="#0A6B62"/>
+<text x="1072" y="764" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">Updater</text>
+<text x="1072" y="782" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">เปิดเมื่อมีคนกด · ย้อนกลับเอง</text>
+<rect x="1024" y="804" width="250" height="56" rx="6" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-gear" x="1034" y="818" width="28" height="28" color="#14693B"/>
+<text x="1072" y="828" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">CiRA CORE + flow</text>
+<text x="1072" y="846" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">เปิดเองหลัง sign in · heartbeat</text>
+<rect x="1320" y="16" width="264" height="484" rx="10" fill="#FFFFFF" stroke="#533FAD" stroke-width="1.5"/>
+<path d="M1320 26a10 10 0 0 1 10-10h244a10 10 0 0 1 10 10v42h-264z" fill="#0A1F1C"/>
+<text x="1338" y="42" font-size="18" font-weight="600" fill="#FFFFFF" text-anchor="start">Hub</text>
+<text x="1338" y="60" font-size="12" font-weight="400" fill="#9ABAB4" text-anchor="start">ดูอย่างเดียว · ระยะที่ 2</text>
+<rect x="1334" y="84" width="236" height="72" rx="6" fill="#F2F6F5" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-screen" x="1346" y="104" width="30" height="30" color="#533FAD"/>
+<text x="1386" y="114" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">ภาพรวมรุ่นของทุกจุด</text>
+<text x="1386" y="134" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">ตรงรุ่น · มีรุ่นใหม่ · ล้มเหลว</text>
+<rect x="1334" y="168" width="236" height="72" rx="6" fill="#F2F6F5" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-list" x="1346" y="188" width="30" height="30" color="#533FAD"/>
+<text x="1386" y="198" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">ประวัติการติดตั้ง</text>
+<text x="1386" y="218" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">รายจุด ตามเวลา</text>
+<rect x="1334" y="252" width="236" height="72" rx="6" fill="#F2F6F5" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-doc" x="1346" y="272" width="30" height="30" color="#533FAD"/>
+<text x="1386" y="282" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">ทะเบียน model และ dataset</text>
+<text x="1386" y="302" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">สถานะ ผลทดสอบ ผู้อนุมัติ</text>
+<rect x="1334" y="336" width="236" height="72" rx="6" fill="#F2F6F5" stroke="#CBDAD6" stroke-width="1"/>
+<use href="#i-branch" x="1346" y="356" width="30" height="30" color="#533FAD"/>
+<text x="1386" y="366" font-size="13" font-weight="600" fill="#0C1D1B" text-anchor="start">เส้นทางย้อนกลับ</text>
+<text x="1386" y="386" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">จุดติดตั้ง → release → dataset</text>
+<rect x="1334" y="424" width="236" height="62" rx="6" fill="#EAE6FC" stroke="#533FAD" stroke-width="1"/>
+<text x="1452" y="448" font-size="12" font-weight="600" fill="#533FAD" text-anchor="middle">ไม่อนุมัติ · ไม่สั่งอัปเดต</text>
+<text x="1452" y="468" font-size="11" font-weight="400" fill="#0C1D1B" text-anchor="middle">สร้างใหม่ได้จาก Release Store</text>
+<line x1="1294" y1="64" x2="1316" y2="64" stroke="#533FAD" stroke-width="2.5" marker-end="url(#m-vio)"/>
+<path d="M1302 548 H1452 V506" fill="none" stroke="#533FAD" stroke-width="2.5" marker-end="url(#m-vio)"/>
+<text x="1464" y="530" font-size="12" font-weight="600" fill="#533FAD" text-anchor="start">อ่านตามรอบ</text>
+<rect x="1320" y="584" width="264" height="300" rx="10" fill="#FFFFFF" stroke="#CBDAD6" stroke-width="1"/>
+<text x="1338" y="612" font-size="14" font-weight="600" fill="#0C1D1B" text-anchor="start">สรุปการไหลของข้อมูล</text>
+<use href="#i-down" x="1336" y="634" width="24" height="24" color="#0A6B62"/>
+<text x="1370" y="644" font-size="12" font-weight="600" fill="#0C1D1B" text-anchor="start">ทีมพัฒนา → Azure DevOps</text>
+<text x="1370" y="662" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">Git, PR, การอนุมัติ (HTTPS)</text>
+<use href="#i-down" x="1336" y="682" width="24" height="24" color="#0A6B62"/>
+<text x="1370" y="692" font-size="12" font-weight="600" fill="#0C1D1B" text-anchor="start">Pipeline → Release Store</text>
+<text x="1370" y="710" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">bundle และไฟล์ประกาศรุ่น</text>
+<use href="#i-down" x="1336" y="730" width="24" height="24" color="#0A6B62"/>
+<text x="1370" y="740" font-size="12" font-weight="600" fill="#0C1D1B" text-anchor="start">Release Store → จุดติดตั้ง</text>
+<text x="1370" y="758" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">เครื่องหน้างานอ่านเอง</text>
+<use href="#i-up" x="1336" y="778" width="24" height="24" color="#14693B"/>
+<text x="1370" y="788" font-size="12" font-weight="600" fill="#0C1D1B" text-anchor="start">จุดติดตั้ง → Release Store</text>
+<text x="1370" y="806" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">ไฟล์รายงาน แก้ย้อนหลังไม่ได้</text>
+<use href="#i-right" x="1336" y="826" width="24" height="24" color="#533FAD"/>
+<text x="1370" y="836" font-size="12" font-weight="600" fill="#0C1D1B" text-anchor="start">Release Store → Hub</text>
+<text x="1370" y="854" font-size="11" font-weight="400" fill="#495E5B" text-anchor="start">อ่านตามรอบเพื่อแสดงผล</text>
+</svg>
+</body>
+</html>

@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "app": "box-inspect",
+  "site": "plant-a-line-1",
+  "channel": "pilot",
+  "store": "\\\\fileserver\\release-hub",
+  "root": "C:\\release-hub",
+  "python_path": "C:\\Python310\\python.exe",
+  "cira_dir": "C:\\CiRA-CORE"
+}

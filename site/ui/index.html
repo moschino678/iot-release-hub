@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Release Hub — อัปเดตโปรแกรมตรวจจับ</title>
+  <link rel="stylesheet" href="/ui/app.css">
+</head>
+<body data-token="__UPDATER_TOKEN__">
+  <div class="updater-shell">
+    <aside class="chrome-rail" aria-label="ข้อมูลเครื่องจุดติดตั้ง">
+      <div>
+        <div class="brand-heading">Release Hub</div>
+        <div class="rail-kv">
+          <div class="rail-label">จุดติดตั้ง</div>
+          <div id="rail-site" class="rail-value mono">—</div>
+        </div>
+        <div class="rail-kv">
+          <div class="rail-label">กลุ่มรับรุ่น</div>
+          <div id="rail-channel" class="rail-value mono">—</div>
+        </div>
+        <div class="rail-kv">
+          <div class="rail-label">รุ่นโปรแกรมหลัก</div>
+          <div id="rail-build" class="rail-value mono">—</div>
+        </div>
+        <div class="rail-kv">
+          <div class="rail-label">อัปเดตล่าสุด</div>
+          <div id="rail-updated" class="rail-value">—</div>
+        </div>
+      </div>
+      <div>
+        <div class="rail-label" style="margin-bottom: 6px;">ที่เก็บรุ่นส่วนกลาง</div>
+        <div id="rail-store" class="store-pill store-offline">กำลังตรวจสอบ</div>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <main id="main-content" class="content-pane" aria-live="polite">
+        <h1 id="screen-title" class="display-title">กำลังตรวจหารุ่นใหม่</h1>
+        <div id="dynamic-body"></div>
+      </main>
+
+      <footer id="action-bar" class="action-bar">
+        <div id="secondary-actions" class="secondary-group"></div>
+        <button id="primary-btn" type="button" class="btn-primary hidden"></button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ยืนยันกลับไปรุ่นก่อนหน้า -->
+  <div id="revert-dialog" class="dialog-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rb-title">
+    <div class="dialog-card">
+      <h2 id="rb-title" class="dialog-title">ยืนยันการกลับไปใช้รุ่นก่อนหน้า</h2>
+      <p id="rb-desc"></p>
+      <p style="margin-top: 8px;">ระบบตรวจจับจะหยุดประมาณ 3 นาทีระหว่างเปลี่ยนรุ่น</p>
+      <div class="dialog-actions">
+        <button id="rb-cancel" type="button" class="btn-secondary">ยกเลิก</button>
+        <button id="rb-confirm" type="button" class="btn-danger-outline"></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ติดตั้งจากไฟล์ในสื่อบันทึก -->
+  <div id="file-dialog" class="dialog-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="fd-title">
+    <div class="dialog-card">
+      <h2 id="fd-title" class="dialog-title">ติดตั้งจากไฟล์ในสื่อบันทึก</h2>
+      <label for="file-path-input" class="ver-label">ระบุตำแหน่งไฟล์ติดตั้ง (.tar.gz) ที่มีไฟล์ตรวจความถูกต้องคู่กัน</label>
+      <input id="file-path-input" type="text" class="input-text" placeholder="E:\box-inspect-0.2.0.tar.gz">
+      <div id="file-warning" class="banner banner-wait hidden" style="margin-top: 12px;">
+        <span id="file-warning-text"></span>
+      </div>
+      <div class="dialog-actions">
+        <button id="fd-cancel" type="button" class="btn-secondary">ยกเลิก</button>
+        <button id="fd-submit" type="button" class="btn-primary">เริ่มติดตั้งจากไฟล์</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/ui/app.js"></script>
+</body>
+</html>

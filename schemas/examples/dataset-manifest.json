@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "name": "box-detect",
+  "version": "3",
+  "created_at": "2026-12-01T03:00:00Z",
+  "created_by": "steward.a",
+  "purpose": "train",
+  "classes": ["box", "ball"],
+  "counts": {
+    "images": 1,
+    "objects": {
+      "box": 1
+    }
+  },
+  "source": {
+    "sites": ["plant-a-line-1"],
+    "collected_from": "2026-10-01",
+    "collected_to": "2026-10-31"
+  },
+  "labeled_by": "labeler.a",
+  "label_format": "cira-gt",
+  "contains_people": false,
+  "retention_until": null,
+  "parent": {
+    "name": "box-detect",
+    "version": "2"
+  },
+  "files": [
+    {
+      "path": "images/img_000.jpg",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 111034
+    }
+  ]
+}
