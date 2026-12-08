@@ -1,0 +1,74 @@
+# Platform CI/CD Pipeline for Azure DevOps (RH-REL-001 Section 1)
+trigger:
+  branches:
+    include:
+      - main
+  tags:
+    include:
+      - v*
+
+pr:
+  branches:
+    include:
+      - main
+
+stages:
+  - stage: LintAndStatic
+    displayName: "Lint, Schema Validation & Stdlib Isolation Check"
+    jobs:
+      - job: StaticChecks
+        pool:
+          vmImage: "windows-latest"
+        steps:
+          - checkout: self
+          - script: |
+              python -m pip install --upgrade pip
+              python -m pip install -e ".[dev]"
+              python -m ruff check .
+              python -m pytest tests/unit/test_static_and_schemas.py -v
+            displayName: "Run Ruff & Static Governance Checks"
+
+  - stage: UnitTests
+    displayName: "Unit & Resilience Test Matrix"
+    dependsOn: LintAndStatic
+    jobs:
+      - job: PytestWindows
+        pool:
+          vmImage: "windows-latest"
+        steps:
+          - checkout: self
+          - script: |
+              python -m pip install --upgrade pip
+              python -m pip install -e ".[dev]"
+              python -m pytest tests/unit -v
+            displayName: "Run Unit Tests on Windows"
+
+      - job: PytestLinux
+        pool:
+          vmImage: "ubuntu-latest"
+        steps:
+          - checkout: self
+          - script: |
+              python3 -m pip install --upgrade pip
+              python3 -m pip install -e ".[dev]"
+              python3 -m pytest tests/unit -v
+            displayName: "Run Unit Tests on Linux"
+
+  - stage: PackagePlatform
+    displayName: "Package Platform Wheels & Site Runtime"
+    dependsOn: UnitTests
+    condition: and(succeeded(), startsWith(variables['Build.SourceBranch'], 'refs/tags/v'))
+    jobs:
+      - job: BuildArtifacts
+        pool:
+          vmImage: "windows-latest"
+        steps:
+          - checkout: self
+          - script: |
+              python -m pip install --upgrade pip build wheel
+              python -m pip wheel . --no-deps -w dist
+            displayName: "Build Platform Wheel"
+          - publish: dist
+            artifact: release-hub-wheels
+          - publish: site
+            artifact: release-hub-site

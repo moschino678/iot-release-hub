@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import stat
 import sys
 import urllib.error
 import urllib.request
@@ -295,6 +296,11 @@ def _write_create_only(dest_file: Path, payload: dict[str, Any]) -> None:
                 os.fsync(fd)
             finally:
                 os.close(fd)
+            # Mark submitted report read-only so site accounts cannot modify it retroactively
+            try:
+                os.chmod(target, stat.S_IREAD)
+            except OSError:
+                pass
             return
         except FileExistsError:
             target = dest_file.with_name(f"{dest_file.stem}_{seq:02d}{dest_file.suffix}")

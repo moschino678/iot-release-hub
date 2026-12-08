@@ -39,17 +39,20 @@ def cira_core_build(cira_dir: Path) -> str | None:
 
 
 def is_running() -> bool:
-    """Return True if a cira_core_run process is currently active."""
+    """Return True if a CiRA CORE runtime process is currently active."""
     if os.name == "nt":
-        proc = subprocess.run(
-            ["tasklist", "/FI", "IMAGENAME eq cira_core_run.exe", "/NH"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        return "cira_core_run.exe" in proc.stdout.lower()
+        for exe_name in ("cira_core_run.exe", "cira_core_launch.exe", "ciracore_launch.exe"):
+            proc = subprocess.run(
+                ["tasklist", "/FI", f"IMAGENAME eq {exe_name}", "/NH"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if exe_name in proc.stdout.lower():
+                return True
+        return False
     proc = subprocess.run(
-        ["pgrep", "-f", "cira_core_run"],
+        ["pgrep", "-f", "cira_core_"],
         capture_output=True,
         text=True,
         check=False,
@@ -129,15 +132,16 @@ def stop(timeout: float = 20.0, allow_force: bool = True) -> str:
         return "graceful"
 
     if os.name == "nt":
-        subprocess.run(
-            ["taskkill", "/IM", "cira_core_run.exe"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        for exe_name in ("cira_core_run.exe", "cira_core_launch.exe", "ciracore_launch.exe"):
+            subprocess.run(
+                ["taskkill", "/IM", exe_name],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
     else:
         subprocess.run(
-            ["pkill", "-TERM", "-f", "cira_core_run"],
+            ["pkill", "-TERM", "-f", "cira_core_"],
             capture_output=True,
             text=True,
             check=False,
@@ -151,15 +155,16 @@ def stop(timeout: float = 20.0, allow_force: bool = True) -> str:
 
     if allow_force:
         if os.name == "nt":
-            subprocess.run(
-                ["taskkill", "/F", "/T", "/IM", "cira_core_run.exe"],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            for exe_name in ("cira_core_run.exe", "cira_core_launch.exe", "ciracore_launch.exe"):
+                subprocess.run(
+                    ["taskkill", "/F", "/T", "/IM", exe_name],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
         else:
             subprocess.run(
-                ["pkill", "-KILL", "-f", "cira_core_run"],
+                ["pkill", "-KILL", "-f", "cira_core_"],
                 capture_output=True,
                 text=True,
                 check=False,
