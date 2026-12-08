@@ -31,6 +31,7 @@ ENV/
 htmlcov/
 
 # Local runtime / databases / secrets
+.demo/
 *.db
 *.sqlite
 *.sqlite3
