@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CiRA CORE Release Hub — ระบบบริหารจัดการรุ่นและกำกับดูแล AI</title>
+  <link rel="stylesheet" href="/tokens.css">
+  <link rel="stylesheet" href="/assets/app.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Left Enterprise Navigation Rail -->
+    <aside class="nav-rail" aria-label="เมนูหลัก">
+      <div class="brand-block">
+        <div class="brand-mark">RH</div>
+        <div>
+          <div class="brand-title">CiRA Release Hub</div>
+          <div class="brand-sub">ระบบจัดการรุ่นครบวงจร</div>
+        </div>
+      </div>
+
+      <nav class="tab-nav" role="tablist">
+        <button class="tab-btn active" role="tab" data-tab="overview">
+          <span class="tab-label">ภาพรวมจุดติดตั้ง</span>
+          <span class="tab-count" id="navCountSites">0</span>
+        </button>
+        <button class="tab-btn" role="tab" data-tab="releases">
+          <span class="tab-label">จัดการปล่อยรุ่น</span>
+          <span class="tab-count" id="navCountReleases">0</span>
+        </button>
+        <button class="tab-btn" role="tab" data-tab="operator">
+          <span class="tab-label">เครื่องหน้างาน (อัปเดต)</span>
+          <span class="tab-pill" id="navSiteVer">-</span>
+        </button>
+        <button class="tab-btn" role="tab" data-tab="governance">
+          <span class="tab-label">โมเดล AI &amp; ชุดข้อมูล</span>
+          <span class="tab-count" id="navCountModels">0</span>
+        </button>
+        <button class="tab-btn" role="tab" data-tab="reports">
+          <span class="tab-label">ประวัติรายงานติดตั้ง</span>
+          <span class="tab-count" id="navCountReports">0</span>
+        </button>
+        <button class="tab-btn" role="tab" data-tab="devops">
+          <span class="tab-label">GitHub &amp; ทดสอบระบบ</span>
+        </button>
+      </nav>
+
+      <div class="rail-footer">
+        <div class="rail-meta">
+          <div>แอปพลิเคชัน: <strong id="railAppName">box-inspect</strong></div>
+          <div>ลายเซ็น: <strong>Ed25519 เปิดใช้งาน</strong></div>
+        </div>
+        <a class="rail-link" href="/download/fleet.html" target="_blank" rel="noopener">
+          ดาวน์โหลดรายงาน fleet.html
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="workspace">
+      <header class="topbar">
+        <div>
+          <h1 class="page-title" id="pageTitle">ภาพรวมจุดติดตั้ง</h1>
+          <div class="page-subtitle" id="pageSubtitle">
+            ติดตามสถานะเครื่องสายการผลิตและรุ่นที่ประกาศในแต่ละกลุ่ม
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <span class="sync-indicator" id="syncTime">อัปเดตล่าสุด: -</span>
+          <button class="btn" id="btnRefreshAll" type="button">ซิงก์ข้อมูลล่าสุด</button>
+        </div>
+      </header>
+
+      <div id="toastBanner" class="toast" hidden></div>
+
+      <main class="tab-stage">
+        <!-- TAB 1: FLEET OVERVIEW -->
+        <section class="tab-panel active" id="panel-overview" role="tabpanel">
+          <div class="status-strip" id="overviewStatusStrip"></div>
+
+          <div class="panel-grid two-col-wide">
+            <div class="surface-box">
+              <div class="box-header">
+                <h2>รายการเครื่องจุดติดตั้งทั้งหมด</h2>
+                <div class="filter-group" id="siteFilterBar">
+                  <button class="chip active" data-filter="all">ทั้งหมด</button>
+                  <button class="chip" data-filter="current">ตรงรุ่น</button>
+                  <button class="chip" data-filter="update_available">มีรุ่นใหม่</button>
+                  <button class="chip" data-filter="failed">ล้มเหลว</button>
+                  <button class="chip" data-filter="silent">ไม่รายงาน</button>
+                </div>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table" id="sitesTable">
+                  <thead>
+                    <tr>
+                      <th>จุดติดตั้ง</th>
+                      <th>กลุ่ม (Channel)</th>
+                      <th>รุ่นที่ใช้อยู่</th>
+                      <th>รุ่นเป้าหมาย</th>
+                      <th>สถานะ</th>
+                      <th>ผู้ดูแล</th>
+                      <th>รายงานล่าสุด</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="surface-box" id="siteInspectorBox">
+              <div class="box-header">
+                <h2>รายละเอียดจุดติดตั้ง</h2>
+              </div>
+              <div class="box-body" id="siteInspectorBody">
+                คลิกเลือกเครื่องในตารางเพื่อดูประวัติการติดตั้งและสถานะไฟล์ของเครื่องนั้น
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: RELEASE MANAGEMENT & CHANNEL PROMOTION -->
+        <section class="tab-panel" id="panel-releases" role="tabpanel" hidden>
+          <div class="channel-cards" id="channelCardsRow"></div>
+
+          <div class="panel-grid two-col-wide">
+            <div class="surface-box">
+              <div class="box-header">
+                <h2>รายการรุ่นซอฟต์แวร์ใน Release Store (แก้ไขทับไม่ได้)</h2>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table" id="releasesTable">
+                  <thead>
+                    <tr>
+                      <th>รุ่น</th>
+                      <th>กลุ่มที่ประกาศ</th>
+                      <th>ความแม่นยำ Golden</th>
+                      <th>โมเดล AI</th>
+                      <th>ลายเซ็น</th>
+                      <th>เครื่องที่ใช้</th>
+                      <th>Git Commit</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+
+              <div class="box-header sub-header">
+                <h2>ประวัติการเลื่อนชั้นและย้อนรุ่น (Channel Audit Trail)</h2>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table" id="channelHistoryTable">
+                  <thead>
+                    <tr>
+                      <th>เวลา (UTC)</th>
+                      <th>กลุ่ม</th>
+                      <th>การเปลี่ยนรุ่น</th>
+                      <th>ประเภท</th>
+                      <th>ผู้อนุมัติ</th>
+                      <th>หมายเหตุ</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="surface-box">
+              <div class="box-header">
+                <h2>อนุมัติประกาศรุ่น / สั่งย้อนรุ่นของกลุ่ม</h2>
+              </div>
+              <form class="form-stack" id="publishChannelForm">
+                <label class="field">
+                  <span>เลือกกลุ่มเป้าหมาย (Channel)</span>
+                  <select id="pubChannel" required>
+                    <option value="staging">staging (กลุ่มทดสอบ)</option>
+                    <option value="pilot" selected>pilot (กลุ่มนำร่อง)</option>
+                    <option value="production">production (สายการผลิตจริง)</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span>เลือกรุ่นที่จะประกาศ (Version)</span>
+                  <select id="pubVersion" required></select>
+                </label>
+                <label class="field">
+                  <span>ชื่อผู้อนุมัติ (Approver)</span>
+                  <input id="pubApprover" type="text" value="qa.lead.approver" required>
+                </label>
+                <label class="field">
+                  <span>หมายเหตุถึงพนักงานหน้างาน</span>
+                  <textarea id="pubNotes" rows="3"
+                    placeholder="เช่น ปรับปรุงโมเดลตรวจจับกล่องคู่บนสายพาน ผ่านชุดภาพมาตรฐาน 12/12"></textarea>
+                </label>
+                <label class="checkbox-row">
+                  <input id="pubRollback" type="checkbox">
+                  <span>เป็นการสั่งย้อนกลับไปรุ่นก่อนหน้า (Rollback Mode)</span>
+                </label>
+                <div class="form-actions">
+                  <button class="btn btn-primary" type="submit">
+                    เซ็นชื่อ Ed25519 และประกาศรุ่นลง Store
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: SITE OPERATOR CONSOLE (C:\release-hub) -->
+        <section class="tab-panel" id="panel-operator" role="tabpanel" hidden>
+          <div class="panel-grid two-col-equal">
+            <div class="surface-box">
+              <div class="box-header">
+                <h2>แผงควบคุมพนักงานหน้างาน (เครื่องจุดติดตั้งนี้)</h2>
+                <span class="mono-tag" id="opRootPath">C:\release-hub</span>
+              </div>
+              <div class="box-body">
+                <div class="operator-hero" id="opHeroCard"></div>
+
+                <div class="op-actions" id="opActionButtons">
+                  <button class="btn" type="button" id="btnOpCheck">
+                    ตรวจรุ่นล่าสุดและส่งรายงานสถานะ
+                  </button>
+                  <button class="btn btn-primary" type="button" id="btnOpInstall" hidden>
+                    อัปเดตเป็นรุ่นใหม่
+                  </button>
+                  <button class="btn btn-danger" type="button" id="btnOpRollback" hidden>
+                    ย้อนกลับไปรุ่นก่อนหน้า
+                  </button>
+                </div>
+
+                <div class="steps-box" id="opStepsBox">
+                  <h3>ลำดับขั้นตอนการทำงาน (6 ขั้นตอนปลอดภัย)</h3>
+                  <ol class="step-list" id="opStepList"></ol>
+                </div>
+              </div>
+            </div>
+
+            <div class="stack-col">
+              <div class="surface-box">
+                <div class="box-header">
+                  <h2>สัญญาณชีพโปรแกรมตรวจจับ (Heartbeat &amp; Drift)</h2>
+                </div>
+                <div class="box-body" id="opHealthBody"></div>
+              </div>
+
+              <div class="surface-box">
+                <div class="box-header">
+                  <h2>ติดตั้งจากไฟล์ในเครื่อง (กรณีเครือข่ายออฟไลน์)</h2>
+                </div>
+                <form class="form-stack" id="offlineInstallForm">
+                  <label class="field">
+                    <span>พาธไฟล์ชุดอัปเดต (.tar.gz ที่มีไฟล์ .sha256 และ .sig คู่กัน)</span>
+                    <input id="offlineFilePath" type="text"
+                      value="D:\ReleaseStore\apps\box-inspect\bundles\box-inspect-0.2.0.tar.gz">
+                  </label>
+                  <div class="form-actions">
+                    <button class="btn" type="submit">ตรวจสอบและติดตั้งจากไฟล์</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: AI GOVERNANCE, LINEAGE & REAL DATASET GALLERY -->
+        <section class="tab-panel" id="panel-governance" role="tabpanel" hidden>
+          <div class="surface-box">
+            <div class="box-header">
+              <h2>เส้นทางย้อนรอยโมเดล AI ครบวงจร (Site → Release → Model → Dataset)</h2>
+            </div>
+            <div class="box-body" id="modelsCardsContainer"></div>
+          </div>
+
+          <div class="surface-box">
+            <div class="box-header">
+              <h2>คลังชุดข้อมูลภาพจริง (Immutable Datasets &amp; Golden Set)</h2>
+            </div>
+            <div class="box-body" id="datasetsGalleryContainer"></div>
+          </div>
+        </section>
+
+        <!-- TAB 5: IMMUTABLE EXECUTION REPORTS -->
+        <section class="tab-panel" id="panel-reports" role="tabpanel" hidden>
+          <div class="panel-grid two-col-wide">
+            <div class="surface-box">
+              <div class="box-header">
+                <h2>ไฟล์รายงานจากทุกจุดติดตั้ง (แก้ไขย้อนหลังไม่ได้)</h2>
+              </div>
+              <div class="table-wrap">
+                <table class="data-table" id="reportsTable">
+                  <thead>
+                    <tr>
+                      <th>รหัสรายงาน</th>
+                      <th>จุดติดตั้ง</th>
+                      <th>คำสั่ง</th>
+                      <th>การเปลี่ยนรุ่น</th>
+                      <th>ผลลัพธ์</th>
+                      <th>ผู้ใช้ Windows</th>
+                      <th>เวลาเสร็จสิ้น</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+
+            <div class="surface-box">
+              <div class="box-header">
+                <h2>ข้อมูล JSON ต้นฉบับของรายงาน</h2>
+              </div>
+              <pre class="code-viewer" id="reportJsonViewer">คลิกแถวรายงานเพื่อตรวจสอบเนื้อหาไฟล์ JSON</pre>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: GITHUB SYNC & AUTOMATED TEST SUITE -->
+        <section class="tab-panel" id="panel-devops" role="tabpanel" hidden>
+          <div class="panel-grid two-col-equal">
+            <div class="surface-box">
+              <div class="box-header">
+                <h2>สถานะ Git Repositories &amp; เชื่อมต่อ GitHub</h2>
+              </div>
+              <div class="box-body">
+                <div id="gitReposSummary"></div>
+
+                <form class="form-stack top-divider" id="githubPushForm">
+                  <h3>ส่งโค้ดและ Tags ขึ้น GitHub (HTTPS)</h3>
+                  <label class="field">
+                    <span>Platform Repo URL (`D:\ciracore`)</span>
+                    <input id="ghPlatformUrl" type="url"
+                      value="https://github.com/moschino678/iot-release-hub.git" required>
+                  </label>
+                  <label class="field">
+                    <span>Application Repo URL (`D:\box-inspect-app`)</span>
+                    <input id="ghAppUrl" type="url"
+                      value="https://github.com/moschino678/box-inspect.git">
+                  </label>
+                  <div class="form-actions">
+                    <button class="btn btn-primary" type="submit">
+                      Push โค้ดและ Tags ทั้ง 2 Repo ขึ้น GitHub
+                    </button>
+                  </div>
+                </form>
+                <pre class="code-viewer" id="ghPushOutput" hidden></pre>
+              </div>
+            </div>
+
+            <div class="surface-box">
+              <div class="box-header">
+                <h2>ศูนย์รันตรวจสอบคุณภาพและกฎธรรมาภิบาลอัตโนมัติ</h2>
+              </div>
+              <div class="box-body">
+                <p class="helper-copy">
+                  กดปุ่มด้านล่างเพื่อรันตรวจโค้ดจริงบนเครื่องนี้ ทั้ง Ruff Linter,
+                  JSON Schema Draft 2020-12 ทั้ง 13 ตัว, กฎกล่อง Python+ ของ CiRA CORE
+                  และความสมบูรณ์ของชุดข้อมูลและใบรับรองโมเดล AI
+                </p>
+                <div class="op-actions">
+                  <button class="btn btn-primary" type="button" id="btnVerifyAll">
+                    รันตรวจสอบทุกหมวดพร้อมกัน
+                  </button>
+                  <button class="btn" type="button" id="btnVerifyGovernance">
+                    ตรวจเฉพาะ Flow &amp; AI Governance
+                  </button>
+                </div>
+                <pre class="code-viewer" id="verifyOutputBox">พร้อมรันการตรวจสอบ</pre>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>
