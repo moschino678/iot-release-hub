@@ -372,7 +372,7 @@ def main() -> int:
         out_dir=dist_dir,
         model_store=MODEL_STORE,
         golden_result_path=APP_REPO / "golden-result.json",
-        pipeline_run="https://github.com/organization/box-inspect/actions/runs/1",
+        pipeline_run="https://github.com/moschino678/box-inspect/actions/runs/1",
     )
     sign_artifact(bundle_010, priv_hex, key_id="cira-pipeline-2026")
     publish_bundle(bundle_path=bundle_010, store_dir=RELEASE_STORE)
@@ -383,7 +383,7 @@ def main() -> int:
             channel=ch_name,
             version="0.1.0",
             published_by="qa.lead.approver",
-            pipeline_run="https://github.com/organization/box-inspect/actions/runs/1",
+            pipeline_run="https://github.com/moschino678/box-inspect/actions/runs/1",
             notes="รุ่นเริ่มต้น 0.1.0 สำหรับสายการผลิต A และ B ผ่านชุดภาพมาตรฐาน 12/12 ภาพ",
             signing_key_hex=priv_hex,
             key_id="cira-pipeline-2026",
@@ -507,7 +507,7 @@ def main() -> int:
         out_dir=dist_dir,
         model_store=MODEL_STORE,
         golden_result_path=APP_REPO / "golden-result.json",
-        pipeline_run="https://github.com/organization/box-inspect/actions/runs/2",
+        pipeline_run="https://github.com/moschino678/box-inspect/actions/runs/2",
     )
     sign_artifact(bundle_020, priv_hex, key_id="cira-pipeline-2026")
     publish_bundle(bundle_path=bundle_020, store_dir=RELEASE_STORE)
@@ -517,7 +517,7 @@ def main() -> int:
         channel="staging",
         version="0.2.0",
         published_by="github-actions[bot]",
-        pipeline_run="https://github.com/organization/box-inspect/actions/runs/2",
+        pipeline_run="https://github.com/moschino678/box-inspect/actions/runs/2",
         notes="รุ่น 0.2.0 ประกาศอัตโนมัติที่กลุ่ม staging หลังผ่าน Golden Set 12/12",
         signing_key_hex=priv_hex,
         key_id="cira-pipeline-2026",
