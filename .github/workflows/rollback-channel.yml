@@ -1,0 +1,66 @@
+name: Rollback Channel Pointer
+
+on:
+  workflow_dispatch:
+    inputs:
+      app:
+        description: "Application slug (e.g. box-inspect)"
+        required: true
+        type: string
+      channel:
+        description: "Target channel to roll back"
+        required: true
+        type: choice
+        options:
+          - staging
+          - pilot
+          - production
+      version:
+        description: "Target previous version (e.g. 0.1.0)"
+        required: true
+        type: string
+      notes:
+        description: "Rollback reason shown to site operators"
+        required: false
+        type: string
+        default: "ย้อนรุ่นตามการอนุมัติผ่านระบบกลาง"
+      store:
+        description: "Release Store path"
+        required: true
+        type: string
+        default: "D:\\ReleaseStore"
+      runner_label:
+        description: "Self-hosted Windows runner label"
+        required: false
+        type: string
+        default: "cira-build"
+      signing_key_id:
+        description: "Ed25519 key identifier"
+        required: false
+        type: string
+        default: "cira-pipeline-2026"
+
+jobs:
+  rollback-channel:
+    name: Rollback ${{ inputs.channel }} to ${{ inputs.version }}
+    environment: ${{ inputs.channel }}
+    runs-on: [self-hosted, windows, "${{ inputs.runner_label }}"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish Rollback Pointer to Channel
+        shell: pwsh
+        env:
+          RHUB_SIGNING_KEY: ${{ secrets.RHUB_SIGNING_KEY }}
+        run: |
+          $runUrl = "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          $notesFile = Join-Path $env:RUNNER_TEMP "rollback_notes.txt"
+          Set-Content -Path $notesFile -Value "${{ inputs.notes }}" -Encoding utf8
+          if ($env:RHUB_SIGNING_KEY) {
+            $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
+            Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
+            rhub store publish-channel "${{ inputs.channel }}" "${{ inputs.version }}" --app "${{ inputs.app }}" --store "${{ inputs.store }}" --rollback --notes-file $notesFile --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key $keyFile --key-id "${{ inputs.signing_key_id }}"
+            Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
+          } else {
+            rhub store publish-channel "${{ inputs.channel }}" "${{ inputs.version }}" --app "${{ inputs.app }}" --store "${{ inputs.store }}" --rollback --notes-file $notesFile --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
+          }
+          Remove-Item $notesFile -Force -ErrorAction SilentlyContinue

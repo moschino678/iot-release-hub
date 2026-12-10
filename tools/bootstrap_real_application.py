@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sys
 import time
@@ -140,15 +141,19 @@ def main() -> int:
     from release_hub.signing import generate_keypair, sign_artifact
     from release_hub.store import publish_bundle, publish_channel
 
-    # Clean previous application repo if re-running (clear git read-only object flags on Windows)
-    if APP_REPO.exists():
-        import stat
+    # Clean previous application repo & generated store artifacts (preserve .keys and reports)
+    def _force_rm(func: Any, path: str, _exc: Any) -> None:
+        os.chmod(path, stat.S_IWRITE)
+        func(path)
 
-        def _force_rm(func: Any, path: str, _exc: Any) -> None:
-            os.chmod(path, stat.S_IWRITE)
-            func(path)
-
-        shutil.rmtree(APP_REPO, onexc=_force_rm)
+    for target_dir in (
+        APP_REPO,
+        RELEASE_STORE / "apps" / "box-inspect",
+        DATASET_STORE / "box-golden",
+        DATASET_STORE / "box-conveyor",
+    ):
+        if target_dir.exists():
+            shutil.rmtree(target_dir, onexc=_force_rm)
     APP_REPO.mkdir(parents=True, exist_ok=True)
 
     # 1. Generate real Ed25519 signing keypair and configure platform site/trusted_keys.json
@@ -206,7 +211,8 @@ def main() -> int:
         "numpy==1.26.4\nopencv-python==4.11.0.86\n",
     )
 
-    # 3. Render real Golden Set (12 640x480 JPEGs, seeds 9001..9012) & Training Dataset v1 (20 JPEGs, seeds 1001..1020)
+    # 3. Render real Golden Set (12 640x480 JPEGs, seeds 9001..9012)
+    #    & Training Dataset v1 (20 JPEGs, seeds 1001..1020)
     work_tmp = Path(r"D:\box-inspect-work")
     golden_staging = work_tmp / "golden_src"
     golden_specs = []
@@ -366,7 +372,7 @@ def main() -> int:
         out_dir=dist_dir,
         model_store=MODEL_STORE,
         golden_result_path=APP_REPO / "golden-result.json",
-        pipeline_run="https://dev.azure.com/organization/cira-release-hub/_build/results?buildId=1",
+        pipeline_run="https://github.com/organization/box-inspect/actions/runs/1",
     )
     sign_artifact(bundle_010, priv_hex, key_id="cira-pipeline-2026")
     publish_bundle(bundle_path=bundle_010, store_dir=RELEASE_STORE)
@@ -377,7 +383,7 @@ def main() -> int:
             channel=ch_name,
             version="0.1.0",
             published_by="qa.lead.approver",
-            pipeline_run="https://dev.azure.com/organization/cira-release-hub/_build/results?buildId=1",
+            pipeline_run="https://github.com/organization/box-inspect/actions/runs/1",
             notes="รุ่นเริ่มต้น 0.1.0 สำหรับสายการผลิต A และ B ผ่านชุดภาพมาตรฐาน 12/12 ภาพ",
             signing_key_hex=priv_hex,
             key_id="cira-pipeline-2026",
@@ -494,13 +500,14 @@ def main() -> int:
     )
     _git(APP_REPO, "tag", "v0.2.0")
 
-    # Build & sign v0.2.0 bundle and publish to store (promote staging first; pilot after site setup!)
+    # Build & sign v0.2.0 bundle and publish to store
+    # (promote staging first; pilot after site setup!)
     bundle_020 = build_bundle(
         app_dir=APP_REPO,
         out_dir=dist_dir,
         model_store=MODEL_STORE,
         golden_result_path=APP_REPO / "golden-result.json",
-        pipeline_run="https://dev.azure.com/organization/cira-release-hub/_build/results?buildId=2",
+        pipeline_run="https://github.com/organization/box-inspect/actions/runs/2",
     )
     sign_artifact(bundle_020, priv_hex, key_id="cira-pipeline-2026")
     publish_bundle(bundle_path=bundle_020, store_dir=RELEASE_STORE)
@@ -509,8 +516,8 @@ def main() -> int:
         app_name="box-inspect",
         channel="staging",
         version="0.2.0",
-        published_by="azure-pipeline-auto",
-        pipeline_run="https://dev.azure.com/organization/cira-release-hub/_build/results?buildId=2",
+        published_by="github-actions[bot]",
+        pipeline_run="https://github.com/organization/box-inspect/actions/runs/2",
         notes="รุ่น 0.2.0 ประกาศอัตโนมัติที่กลุ่ม staging หลังผ่าน Golden Set 12/12",
         signing_key_hex=priv_hex,
         key_id="cira-pipeline-2026",
@@ -519,7 +526,8 @@ def main() -> int:
     shutil.rmtree(work_tmp, ignore_errors=True)
     print("SUCCESS: Provisioned real application repo D:\\box-inspect-app and Release Store!")
     print(
-        f"  Golden Evaluation : {golden_res['passed_images']}/{golden_res['total_images']} (accuracy={golden_res['accuracy']})"
+        f"  Golden Evaluation : {golden_res['passed_images']}/{golden_res['total_images']}"
+        f" (accuracy={golden_res['accuracy']})"
     )
     print(f"  Bundles in Store  : {bundle_010.name}, {bundle_020.name}")
     return 0

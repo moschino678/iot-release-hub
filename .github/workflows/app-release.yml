@@ -1,0 +1,153 @@
+name: Application Release Pipeline
+
+on:
+  workflow_call:
+    inputs:
+      runner_label:
+        description: "Self-hosted Windows runner label with CiRA CORE installed"
+        required: false
+        type: string
+        default: "cira-build"
+      store:
+        description: "Release Store path (local/SMB share accessible by runner)"
+        required: true
+        type: string
+      model_store:
+        description: "Model Store path"
+        required: true
+        type: string
+      dataset_store:
+        description: "Dataset Store path"
+        required: false
+        type: string
+        default: ""
+      signing_key_id:
+        description: "Ed25519 key identifier in site/trusted_keys.json"
+        required: false
+        type: string
+        default: "cira-pipeline-2026"
+    secrets:
+      RHUB_SIGNING_KEY:
+        description: "Optional hex-encoded Ed25519 private key for signing bundles and channels"
+        required: false
+
+jobs:
+  ci-validate:
+    name: CI Quality, Flow & AI Governance Gates
+    runs-on: [self-hosted, windows, "${{ inputs.runner_label }}"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Lint, Unit Tests, Flow Check & Model Check
+        shell: pwsh
+        run: |
+          python -m ruff check .
+          python -m pytest tests/
+          rhub flow check flows
+          if ("${{ inputs.dataset_store }}" -ne "") {
+            rhub model check --model-store "${{ inputs.model_store }}" --dataset-store "${{ inputs.dataset_store }}"
+          } else {
+            rhub model check --model-store "${{ inputs.model_store }}"
+          }
+
+  build-and-publish:
+    name: Golden Evaluation, Bundle Build & Store Publish
+    needs: ci-validate
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: [self-hosted, windows, "${{ inputs.runner_label }}"]
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify Git Tag Matches app.json Version (FR-P2)
+        id: meta
+        shell: pwsh
+        run: |
+          $tagVer = "${{ github.ref_name }}".TrimStart("v")
+          $appVer = (Get-Content app.json -Raw | ConvertFrom-Json).version
+          if ($tagVer -ne $appVer) {
+            Write-Error "Git tag v$tagVer does not match app.json version $appVer"
+            exit 1
+          }
+          "version=$appVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - name: Evaluate Golden Set, Build, Sign & Publish Bundle
+        shell: pwsh
+        env:
+          RHUB_SIGNING_KEY: ${{ secrets.RHUB_SIGNING_KEY }}
+        run: |
+          $runUrl = "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          rhub golden eval --out golden-result.json
+          rhub bundle build --model-store "${{ inputs.model_store }}" --golden-result golden-result.json --pipeline-run "$runUrl" --out-dir dist
+          Get-ChildItem dist\*.tar.gz | ForEach-Object {
+            if ($env:RHUB_SIGNING_KEY) {
+              $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
+              Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
+              rhub sign $_.FullName --key $keyFile --key-id "${{ inputs.signing_key_id }}"
+              Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
+            }
+            rhub store publish-bundle $_.FullName --store "${{ inputs.store }}"
+          }
+
+  promote-staging:
+    name: Auto-Promote to Staging Channel
+    needs: build-and-publish
+    runs-on: [self-hosted, windows, "${{ inputs.runner_label }}"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish Release to staging.json
+        shell: pwsh
+        env:
+          RHUB_SIGNING_KEY: ${{ secrets.RHUB_SIGNING_KEY }}
+        run: |
+          $runUrl = "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if ($env:RHUB_SIGNING_KEY) {
+            $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
+            Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
+            rhub store publish-channel staging "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key $keyFile --key-id "${{ inputs.signing_key_id }}"
+            Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
+          } else {
+            rhub store publish-channel staging "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
+          }
+
+  promote-pilot:
+    name: Promote to Pilot Channel (GitHub Environment Approval)
+    needs: [build-and-publish, promote-staging]
+    environment: pilot
+    runs-on: [self-hosted, windows, "${{ inputs.runner_label }}"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish Release to pilot.json
+        shell: pwsh
+        env:
+          RHUB_SIGNING_KEY: ${{ secrets.RHUB_SIGNING_KEY }}
+        run: |
+          $runUrl = "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if ($env:RHUB_SIGNING_KEY) {
+            $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
+            Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
+            rhub store publish-channel pilot "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key $keyFile --key-id "${{ inputs.signing_key_id }}"
+            Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
+          } else {
+            rhub store publish-channel pilot "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
+          }
+
+  promote-production:
+    name: Promote to Production Channel (GitHub Environment Approval)
+    needs: [build-and-publish, promote-pilot]
+    environment: production
+    runs-on: [self-hosted, windows, "${{ inputs.runner_label }}"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish Release to production.json
+        shell: pwsh
+        env:
+          RHUB_SIGNING_KEY: ${{ secrets.RHUB_SIGNING_KEY }}
+        run: |
+          $runUrl = "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          if ($env:RHUB_SIGNING_KEY) {
+            $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
+            Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
+            rhub store publish-channel production "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key $keyFile --key-id "${{ inputs.signing_key_id }}"
+            Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
+          } else {
+            rhub store publish-channel production "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
+          }

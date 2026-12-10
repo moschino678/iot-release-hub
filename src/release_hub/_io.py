@@ -7,7 +7,7 @@ import hashlib
 import json
 import os
 import re
-import tempfile
+import secrets
 from pathlib import Path
 from typing import Any
 
@@ -71,14 +71,9 @@ def sha256_file(path: Path) -> str:
 def atomic_write_bytes(target: Path, content: bytes) -> None:
     """Write bytes to a temp file in the same folder and atomically replace target."""
     target.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(
-        prefix=f".{target.name}.",
-        suffix=".tmp",
-        dir=str(target.parent),
-    )
-    tmp_path = Path(tmp_name)
+    tmp_path = target.parent / f".{target.name}.{os.getpid()}.{secrets.token_hex(6)}.tmp"
     try:
-        with os.fdopen(fd, "wb") as handle:
+        with tmp_path.open("xb") as handle:
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())

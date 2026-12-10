@@ -102,7 +102,7 @@ def _detached_flags() -> int:
     return subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP  # type: ignore[attr-defined]
 
 
-def start_roscore(cira_dir: Path, timeout: float = 30.0) -> None:
+def start_roscore(cira_dir: Path, timeout: float = 60.0) -> None:
     """Start ROS master if not already listening and wait until port 11311 is ready."""
     if roscore_running():
         return
@@ -227,7 +227,7 @@ def stop(timeout: float = 20.0, allow_force: bool = True) -> str:
 def wait_healthy(
     root: Path,
     version: str,
-    timeout: float = 120.0,
+    timeout: float = 240.0,
     started_after: str | None = None,
     poll_interval: float = 0.25,
 ) -> dict[str, Any]:

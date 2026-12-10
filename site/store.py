@@ -118,7 +118,9 @@ def verify_ed25519(message: bytes, signature_hex: str, public_hex: str) -> bool:
 
 def load_trusted_keys(keys_path: Path | None = None) -> tuple[bool, dict[str, str]]:
     """Return (require_signature, {key_id: public_key_hex}) from trusted_keys.json."""
-    resolved = keys_path or (_SITE_DIR / "trusted_keys.json")
+    env_override = os.environ.get("RELEASE_HUB_TRUSTED_KEYS", "").strip()
+    default_path = Path(env_override) if env_override else (_SITE_DIR / "trusted_keys.json")
+    resolved = keys_path or default_path
     if not resolved.is_file():
         return False, {}
     doc = json.loads(resolved.read_text(encoding="utf-8"))

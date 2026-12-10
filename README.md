@@ -19,7 +19,7 @@ d:\ciracore
 ├── design/tokens.css           # Design tokens ของระบบ "Release Hub"
 ├── schemas/                    # JSON Schema (2020-12) และไฟล์ตัวอย่างที่ผ่าน schema
 ├── templates/app/              # โครงต้นแบบสำหรับคำสั่ง rhub app init
-├── pipelines/                  # Azure Pipelines templates (app-pipeline, rollback-channel)
+├── .github/workflows/          # GitHub Actions workflows (platform-ci, app-release, rollback-channel)
 ├── src/
 │   ├── release_hub/            # เครื่องมือ CLI `rhub` สำหรับ Dev, Pipeline และ Fleet Report
 │   └── release_hub_runtime/    # โมดูลเขียน heartbeat.json ในกล่อง Python+ (stdlib เท่านั้น)

@@ -29,9 +29,25 @@ SHORTCUT_FILENAME = "อัปเดต CiRA.lnk"
 
 def _write_root_pointer(python_exe: Path, root: Path) -> Path:
     """Write <sys.prefix>/release_hub_root.txt and remove legacy cira_poc_root.txt."""
-    # Prefix is parent of Scripts/ or parent of python.exe on Windows
-    exe_parent = python_exe.resolve().parent
-    prefix_dir = exe_parent.parent if exe_parent.name.lower() in {"scripts", "bin"} else exe_parent
+    prefix_dir: Path | None = None
+    if python_exe.is_file():
+        probe = subprocess.run(
+            [str(python_exe), "-c", "import sys; print(sys.prefix)"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if probe.returncode == 0 and probe.stdout.strip():
+            candidate = Path(probe.stdout.strip())
+            if candidate.is_dir():
+                prefix_dir = candidate
+
+    if prefix_dir is None:
+        # Prefix is parent of Scripts/ or parent of python.exe on Windows
+        exe_parent = python_exe.absolute().parent
+        prefix_dir = (
+            exe_parent.parent if exe_parent.name.lower() in {"scripts", "bin"} else exe_parent
+        )
     if not prefix_dir.is_dir():
         prefix_dir = root
 

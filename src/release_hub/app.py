@@ -90,7 +90,7 @@ def init_app(target_dir: Path, app_name: str, cira_build: str = "1.9.4@260516") 
         target_dir / "app.json",
         target_dir / "pyproject.toml",
         target_dir / "requirements.lock",
-        target_dir / "azure-pipelines.yml",
+        target_dir / ".github" / "workflows" / "release.yml",
         target_dir / "flows" / "python_plus_shim.py",
         target_dir / "flows" / "main.npj",
         target_dir / "src" / pkg_name / "__init__.py",
@@ -198,20 +198,24 @@ def init_app(target_dir: Path, app_name: str, cira_build: str = "1.9.4@260516") 
     )
 
     atomic_write_text(
-        target_dir / "azure-pipelines.yml",
+        target_dir / ".github" / "workflows" / "release.yml",
         (
-            "resources:\n"
-            "  repositories:\n"
-            "    - repository: platform\n"
-            "      type: git\n"
-            "      name: iot/iot_release_hub\n"
-            f"      ref: refs/tags/v{plat_ver}\n"
-            "extends:\n"
-            "  template: pipelines/app-pipeline.yml@platform\n"
-            "  parameters:\n"
-            "    buildPool: cira-build\n"
-            "    store: \\\\fileserver\\release-hub\n"
-            "    modelStore: \\\\fileserver\\model-store\n"
+            "name: Release CiRA Application\n\n"
+            "on:\n"
+            "  push:\n"
+            "    branches: [main]\n"
+            '    tags: ["v*"]\n'
+            "  pull_request:\n"
+            "    branches: [main]\n\n"
+            "jobs:\n"
+            "  release:\n"
+            f"    uses: <owner>/iot-release-hub/.github/workflows/app-release.yml@v{plat_ver}\n"
+            "    with:\n"
+            "      runner_label: cira-build\n"
+            '      store: "D:\\\\ReleaseStore"\n'
+            '      model_store: "D:\\\\ModelStore"\n'
+            '      dataset_store: "D:\\\\DatasetStore"\n'
+            "    secrets: inherit\n"
         ),
     )
 

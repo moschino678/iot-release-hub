@@ -79,6 +79,20 @@ def bump_app_version(app_dir: Path, app_name: str, new_version: str) -> None:
     git_commit_all(app_dir, f"Release {new_version}")
 
 
+@pytest.fixture(autouse=True)
+def _isolate_site_trusted_keys(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Isolate unit tests from live machine site/trusted_keys.json unless overridden."""
+    keys_dir = tmp_path_factory.mktemp("trusted-keys")
+    default_keys = keys_dir / "trusted_keys.json"
+    default_keys.write_text(
+        '{"schema": 1, "require_signature": false, "keys": {}}\n',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("RELEASE_HUB_TRUSTED_KEYS", str(default_keys))
+
+
 @pytest.fixture()
 def sample_app_repo(tmp_path: Path) -> Path:
     """Create a clean, git-committed sample CiRA CORE application repo."""

@@ -6,8 +6,8 @@ import datetime as _dt
 import importlib.metadata as _metadata
 import json
 import os
+import secrets
 import sys
-import tempfile
 import threading
 from pathlib import Path
 from typing import Any
@@ -41,15 +41,10 @@ def resolve_root(root: str | Path | None = None) -> Path:
 
 def _atomic_write_json(target: Path, payload: dict[str, Any]) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
-    serialized = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
-    fd, tmp_name = tempfile.mkstemp(
-        prefix=f".{target.name}.",
-        suffix=".tmp",
-        dir=str(target.parent),
-    )
-    tmp_path = Path(tmp_name)
+    serialized = (json.dumps(payload, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    tmp_path = target.parent / f".{target.name}.{os.getpid()}.{secrets.token_hex(6)}.tmp"
     try:
-        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as handle:
+        with tmp_path.open("xb") as handle:
             handle.write(serialized)
             handle.flush()
             os.fsync(handle.fileno())

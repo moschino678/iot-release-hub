@@ -176,11 +176,12 @@ class UpdaterController:
         *,
         callbacks: CiraCallbacks | None = None,
         trusted_keys_path: Path | None = None,
-        health_timeout: float = 120.0,
+        health_timeout: float | None = None,
     ) -> None:
         self.root = root
         self.cb = callbacks or CiraCallbacks()
-        self.health_timeout = health_timeout
+        env_timeout = float(os.environ.get("RELEASE_HUB_HEALTH_TIMEOUT", "240.0"))
+        self.health_timeout = health_timeout if health_timeout is not None else env_timeout
         self._lock = threading.RLock()
         self._busy = False
         self.logger = RotatingJsonLogger(root / "logs" / "updater.log")
