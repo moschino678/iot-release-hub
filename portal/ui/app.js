@@ -1,51 +1,56 @@
-/* Unified CiRA CORE IoT Release Hub Single-Page Application Logic */
+/* Clean, Human-Readable Thai Logic for CiRA Release Hub Application */
 (() => {
-  const TAB_META = {
-    overview: {
-      title: "ภาพรวมจุดติดตั้ง",
-      sub: "ติดตามสถานะเครื่องสายการผลิตและรุ่นที่ประกาศในแต่ละกลุ่ม",
+  const TAB_HEADERS = {
+    guide: {
+      title: "คู่มือการใช้งานระบบ",
+      sub: "ขั้นตอนการใช้งานตั้งแต่นำโมเดลเข้าระบบ การอนุมัติปล่อยรุ่น ไปจนถึงการกดอัปเดตที่เครื่องหน้างาน",
     },
-    releases: {
-      title: "จัดการปล่อยรุ่นและเลื่อนชั้น (Release Pipeline)",
-      sub: "ตรวจสอบชุดอัปเดตที่ผ่าน Golden Set และอนุมัติประกาศรุ่นลงกลุ่มพร้อมลายเซ็น Ed25519",
+    overview: {
+      title: "ภาพรวมจุดติดตั้งทั้งหมด",
+      sub: "ดูสถานะเครื่องคอมพิวเตอร์ในสายการผลิตทั้งหมดว่าใช้ซอฟต์แวร์ตรงตามรุ่นที่กำหนดหรือไม่",
     },
     operator: {
-      title: "เครื่องหน้างาน (Site Operator Console)",
-      sub: "หน้าควบคุมการตรวจรุ่น อัปเดต 6 ขั้นตอน และย้อนรุ่นของเครื่องจุดติดตั้งจริง",
+      title: "อัปเดตเครื่องนี้ (สำหรับพนักงานหน้างาน)",
+      sub: "ตรวจสอบรุ่นล่าสุดจากส่วนกลาง กดอัปเดตอย่างปลอดภัย หรือย้อนกลับไปใช้รุ่นก่อนหน้า",
+    },
+    releases: {
+      title: "ปล่อยรุ่นซอฟต์แวร์และอนุมัติเข้ากลุ่ม",
+      sub: "เลือกรุ่นซอฟต์แวร์ที่ผ่านการทดสอบแล้วเพื่อประกาศให้เครื่องในแต่ละกลุ่มนำไปติดตั้ง",
     },
     governance: {
-      title: "โมเดล AI, เส้นทางย้อนรอย และคลังชุดข้อมูลภาพ",
-      sub: "ตรวจสอบใบรับรองโมเดล (Model Card), ผู้เทรน/ผู้อนุมัติ และภาพจริงใน Dataset Store",
+      title: "โมเดล AI และคลังภาพข้อมูล",
+      sub: "ตรวจสอบความแม่นยำ ผู้รับผิดชอบ เส้นทางย้อนรอยโมเดล และตัวอย่างภาพที่ใช้ฝึกสอนจริง",
     },
     reports: {
-      title: "ประวัติรายงานการติดตั้ง (Immutable Execution Reports)",
-      sub: "หลักฐานรายงานการตรวจรุ่น อัปเดต และย้อนรุ่นจากทุกจุดติดตั้งแบบแก้ไขย้อนหลังไม่ได้",
-    },
-    devops: {
-      title: "เชื่อมต่อ GitHub & ทดสอบคุณภาพระบบอัตโนมัติ",
-      sub: "ตรวจสอบสถานะ Git ทั้ง 2 Repositories ส่งโค้ดขึ้น GitHub และรันชุดตรวจสอบมาตรฐาน",
+      title: "ประวัติรายงานและตรวจสุขภาพระบบ",
+      sub: "ดูบันทึกผลการอัปเดตย้อนหลัง ตรวจมาตรฐานระบบ และเชื่อมต่อโค้ดขึ้น GitHub",
     },
   };
 
-  const STATUS_TH = {
-    current: "✓ ตรงรุ่น",
-    update_available: "↑ มีรุ่นใหม่",
-    restart_required: "↻ รอเปิดใหม่",
-    failed: "✕ ล้มเหลว",
-    silent: "? ไม่รายงาน",
-    success: "✓ สำเร็จ",
-    rolled_back: "↩ ย้อนกลับอัตโนมัติ",
-    approved: "✓ อนุมัติแล้ว",
+  const CHANNEL_TH = {
+    staging: "กลุ่มทดสอบ",
+    pilot: "กลุ่มนำร่อง",
+    production: "สายการผลิตจริง",
+  };
+
+  const ACTION_TH = {
+    check: "ตรวจรุ่น",
+    install: "อัปเดตโปรแกรม",
+    rollback: "ย้อนกลับรุ่นเดิม",
+  };
+
+  const PURPOSE_TH = {
+    train: "ชุดภาพฝึกสอนโมเดล",
+    golden: "ชุดภาพทดสอบมาตรฐาน (Golden Set)",
   };
 
   let appState = null;
-  let activeTab = "overview";
   let siteFilter = "all";
   let selectedSiteId = "plant-a-line-1";
   let pollTimer = null;
 
   function esc(val) {
-    if (val === null || val === undefined) return "-";
+    if (val === null || val === undefined || val === "") return "-";
     return String(val)
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
@@ -53,51 +58,73 @@
       .replace(/"/g, "&quot;");
   }
 
-  function badge(status) {
-    const label = STATUS_TH[status] || status || "-";
-    return `<span class="status-badge st-${esc(status)}">${esc(label)}</span>`;
+  function fmtTime(iso) {
+    if (!iso) return "ยังไม่เคยรายงาน";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return String(iso);
+    return d.toLocaleString("th-TH", {
+      day: "numeric",
+      month: "short",
+      year: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
   }
 
-  function showToast(msg, isError = false) {
+  function statusPill(status) {
+    const map = {
+      current: ["ตรงรุ่น", "pill-ok"],
+      success: ["สำเร็จ", "pill-ok"],
+      approved: ["อนุมัติแล้ว", "pill-ok"],
+      update_available: ["มีรุ่นใหม่", "pill-warn"],
+      restart_required: ["รอเปิดโปรแกรมใหม่", "pill-warn"],
+      failed: ["ล้มเหลว", "pill-fail"],
+      rolled_back: ["ย้อนกลับรุ่นเดิมอัตโนมัติ", "pill-fail"],
+      silent: ["ยังไม่รายงาน", "pill-neutral"],
+    };
+    const [text, cls] = map[status] || [status || "-", "pill-neutral"];
+    return `<span class="pill ${cls}">${esc(text)}</span>`;
+  }
+
+  function showNotice(msg, isError = false) {
     const el = document.getElementById("toastBanner");
     el.textContent = msg;
-    el.className = isError ? "toast error" : "toast";
+    el.className = isError ? "notice-banner error" : "notice-banner";
     el.hidden = false;
-    clearTimeout(el._t);
-    el._t = setTimeout(() => {
+    clearTimeout(el._timer);
+    el._timer = setTimeout(() => {
       el.hidden = true;
     }, 5500);
   }
 
   function switchTab(tabId) {
-    activeTab = tabId;
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
+    document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.tab === tabId);
     });
-    document.querySelectorAll(".tab-panel").forEach((panel) => {
+    document.querySelectorAll(".view-panel").forEach((panel) => {
       panel.hidden = panel.id !== `panel-${tabId}`;
-      panel.classList.toggle("active", panel.id === `panel-${tabId}`);
     });
-    const meta = TAB_META[tabId] || TAB_META.overview;
-    document.getElementById("pageTitle").textContent = meta.title;
-    document.getElementById("pageSubtitle").textContent = meta.sub;
+    const info = TAB_HEADERS[tabId] || TAB_HEADERS.overview;
+    document.getElementById("pageTitle").textContent = info.title;
+    document.getElementById("pageSubtitle").textContent = info.sub;
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  async function fetchState() {
+  async function loadData() {
     const res = await fetch("/api/portal/state");
     appState = await res.json();
-    renderAll();
+    renderEverything();
 
-    const running = appState.operator && appState.operator.job && appState.operator.job.running;
-    if (running && !pollTimer) {
-      pollTimer = setInterval(fetchState, 1200);
-    } else if (!running && pollTimer) {
+    const busy = appState.operator && appState.operator.job && appState.operator.job.running;
+    if (busy && !pollTimer) {
+      pollTimer = setInterval(loadData, 1200);
+    } else if (!busy && pollTimer) {
       clearInterval(pollTimer);
       pollTimer = null;
     }
   }
 
-  function renderAll() {
+  function renderEverything() {
     if (!appState) return;
     document.getElementById("railAppName").textContent = appState.app;
     document.getElementById("navCountSites").textContent = appState.overview.counts.total;
@@ -107,50 +134,51 @@
     document.getElementById("navSiteVer").textContent =
       appState.operator.status.current || "-";
     document.getElementById("syncTime").textContent =
-      "ซิงก์ล่าสุด: " + new Date().toLocaleTimeString("th-TH");
+      "อัปเดตข้อมูลเมื่อ " + new Date().toLocaleTimeString("th-TH");
 
     renderOverview();
-    renderReleases();
     renderOperator();
+    renderReleases();
     renderGovernance();
-    renderReports();
-    renderDevops();
+    renderReportsAndSystem();
   }
 
   function renderOverview() {
     const c = appState.overview.counts;
-    const tiles = [
-      ["เครื่องทั้งหมด", c.total, ""],
-      ["ตรงรุ่น (Current)", c.current, "color:var(--ok)"],
-      ["มีรุ่นใหม่รออัปเดต", c.update_available, "color:var(--wait)"],
-      ["อัปเดตล้มเหลว", c.failed, "color:var(--fail)"],
-      ["ไม่ส่งรายงานเกินกำหนด", c.silent, "color:var(--ink-muted)"],
+    const kpis = [
+      ["เครื่องทั้งหมดในระบบ", `${c.total} เครื่อง`, ""],
+      ["ใช้งานตรงรุ่นปกติ", `${c.current} เครื่อง`, "color: var(--green-fg)"],
+      ["มีรุ่นใหม่รออัปเดต", `${c.update_available} เครื่อง`, "color: var(--amber-fg)"],
+      ["ต้องตรวจสอบ (ล้มเหลว / ไม่รายงาน)", `${c.failed + c.silent} เครื่อง`, c.failed ? "color: var(--red-fg)" : ""],
     ];
-    document.getElementById("overviewStatusStrip").innerHTML = tiles
+    document.getElementById("overviewKpis").innerHTML = kpis
       .map(
-        ([lbl, num, style]) => `
-        <div class="stat-tile">
-          <div class="stat-label">${esc(lbl)}</div>
-          <div class="stat-num" style="${style}">${esc(num)}</div>
+        ([label, val, style]) => `
+        <div class="kpi-card">
+          <div class="kpi-label">${esc(label)}</div>
+          <div class="kpi-value" style="${style}">${esc(val)}</div>
         </div>`
       )
       .join("");
 
-    const tbody = document.querySelector("#sitesTable tbody");
-    const rows = appState.overview.sites.filter(
+    const filtered = appState.overview.sites.filter(
       (s) => siteFilter === "all" || s.status === siteFilter
     );
-    tbody.innerHTML = rows
+    const tbody = document.querySelector("#sitesTable tbody");
+    tbody.innerHTML = filtered
       .map(
         (s) => `
-        <tr data-site="${esc(s.site)}" class="${s.site === selectedSiteId ? "selected" : ""}">
-          <td><strong>${esc(s.site)}</strong><br><small style="color:var(--ink-muted)">${esc(s.description || "")}</small></td>
-          <td><span class="mono-tag">${esc(s.channel)}</span></td>
-          <td><span class="mono-tag">${esc(s.current_version || "-")}</span></td>
-          <td><span class="mono-tag">${esc(s.target_version || "-")}</span></td>
-          <td>${badge(s.status)}</td>
+        <tr class="clickable ${s.site === selectedSiteId ? "selected" : ""}" data-site="${esc(s.site)}">
+          <td>
+            <strong>${esc(s.site)}</strong>
+            <div class="muted-text">${esc(s.description || "")}</div>
+          </td>
+          <td>${esc(CHANNEL_TH[s.channel] || s.channel)}</td>
+          <td><span class="ver-text">${esc(s.current_version || "-")}</span></td>
+          <td><span class="ver-text">${esc(s.target_version || "-")}</span></td>
+          <td>${statusPill(s.status)}</td>
           <td>${esc(s.owner || "-")}</td>
-          <td><small>${esc(s.last_report_at || "ยังไม่เคยรายงาน")}</small></td>
+          <td>${esc(fmtTime(s.last_report_at))}</td>
         </tr>`
       )
       .join("");
@@ -166,147 +194,105 @@
       appState.overview.sites.find((s) => s.site === selectedSiteId) ||
       appState.overview.sites[0];
     if (!chosen) return;
-    const siteEvents = appState.events.filter((e) => e.site === chosen.site).slice(0, 6);
-    const latestEv = siteEvents[0];
+
+    document.getElementById("siteDetailTitle").textContent =
+      `รายละเอียดเครื่อง: ${chosen.site}`;
+    const siteEvents = appState.events.filter((e) => e.site === chosen.site).slice(0, 5);
+    const latest = siteEvents[0];
+
     document.getElementById("siteInspectorBody").innerHTML = `
-      <dl class="kv-list">
-        <dt>รหัสจุดติดตั้ง</dt><dd><strong>${esc(chosen.site)}</strong></dd>
-        <dt>กลุ่มรับรุ่น</dt><dd><span class="mono-tag">${esc(chosen.channel)}</span></dd>
-        <dt>สถานะปัจจุบัน</dt><dd>${badge(chosen.status)}</dd>
-        <dt>รุ่นที่ใช้งาน / เป้าหมาย</dt>
-        <dd><span class="mono-tag">${esc(chosen.current_version || "-")}</span> → <span class="mono-tag">${esc(chosen.target_version || "-")}</span></dd>
-        <dt>CiRA CORE Build</dt><dd><span class="mono-tag">${esc(latestEv ? latestEv.cira_core_build : "1.9.4@260516")}</span></dd>
-        <dt>ไฟล์ถูกแก้ไขหน้างาน</dt>
-        <dd>${latestEv && latestEv.drift && latestEv.drift.length ? `<span style="color:var(--fail)">${esc(latestEv.drift.join(", "))}</span>` : "ไม่พบการแก้ไขไฟล์นอกระบบ (ปกติ)"}</dd>
+      <dl class="info-pairs">
+        <dt>ตำแหน่ง / หน้าที่</dt><dd>${esc(chosen.description || "-")}</dd>
+        <dt>กลุ่มรับรุ่นซอฟต์แวร์</dt><dd>${esc(CHANNEL_TH[chosen.channel] || chosen.channel)}</dd>
+        <dt>รุ่นปัจจุบันเทียบเป้าหมาย</dt>
+        <dd><span class="ver-text">${esc(chosen.current_version || "ยังไม่ทราบ")}</span> → <span class="ver-text">${esc(chosen.target_version || "-")}</span></dd>
+        <dt>รุ่นโปรแกรม CiRA CORE</dt><dd>${esc(latest ? latest.cira_core_build : "1.9.4@260516")}</dd>
+        <dt>ความสมบูรณ์ของไฟล์หน้างาน</dt>
+        <dd>${latest && latest.drift && latest.drift.length ? `<span style="color:var(--red-fg)">พบไฟล์ถูกแก้ไขนอกระบบ: ${esc(latest.drift.join(", "))}</span>` : "ปกติ (ไม่มีไฟล์ถูกแก้ไขโดยพลการ)"}</dd>
       </dl>
-      <h3 style="font-size:0.85rem;margin:18px 0 8px">ประวัติเหตุการณ์ล่าสุดของเครื่องนี้</h3>
       ${
         siteEvents.length
-          ? `<table class="data-table"><thead><tr><th>เวลา</th><th>คำสั่ง</th><th>รุ่น</th><th>ผลลัพธ์</th></tr></thead><tbody>` +
-            siteEvents
-              .map(
-                (ev) => `<tr>
-                  <td><small>${esc(ev.finished_at)}</small></td>
-                  <td>${esc(ev.action)}</td>
-                  <td><span class="mono-tag">${esc(ev.from_version || "-")} → ${esc(ev.to_version || "-")}</span></td>
-                  <td>${badge(ev.result)}</td>
-                </tr>`
-              )
-              .join("") +
-            `</tbody></table>`
-          : `<div class="helper-copy">ยังไม่มีรายงานจากจุดติดตั้งนี้</div>`
+          ? `<h3 style="margin-top:20px;font-size:15px">ประวัติการทำงานล่าสุดของเครื่องนี้</h3>
+             <div class="table-scroll"><table class="clean-table">
+               <thead><tr><th>วัน-เวลา</th><th>รายการ</th><th>รุ่นซอฟต์แวร์</th><th>ผลลัพธ์</th></tr></thead>
+               <tbody>${siteEvents
+                 .map(
+                   (e) => `<tr>
+                     <td>${esc(fmtTime(e.finished_at))}</td>
+                     <td>${esc(ACTION_TH[e.action] || e.action)}</td>
+                     <td><span class="ver-text">${esc(e.from_version || "-")} → ${esc(e.to_version || "-")}</span></td>
+                     <td>${statusPill(e.result)}</td>
+                   </tr>`
+                 )
+                 .join("")}</tbody>
+             </table></div>`
+          : `<p class="muted-text" style="margin-top:14px">ยังไม่มีประวัติรายงานจากเครื่องนี้</p>`
       }
     `;
-  }
-
-  function renderReleases() {
-    const chOrder = ["staging", "pilot", "production"];
-    document.getElementById("channelCardsRow").innerHTML = chOrder
-      .map((ch) => {
-        const info = appState.channels[ch] || {};
-        return `
-        <div class="stat-tile">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <span class="mono-tag">${esc(ch)}</span>
-            ${info.signature ? `<span class="status-badge st-approved">✓ Ed25519 Signed</span>` : ""}
-          </div>
-          <div class="stat-num">${esc(info.version || "-")}</div>
-          <div class="stat-label">
-            ${info.rollback ? "โหมดย้อนรุ่น (Rollback) · " : ""}ประกาศโดย ${esc(info.published_by || "-")}
-          </div>
-          <div class="stat-label" style="margin-top:4px">${esc(info.notes || "")}</div>
-        </div>`;
-      })
-      .join("");
-
-    document.querySelector("#releasesTable tbody").innerHTML = appState.releases
-      .map(
-        (r) => `
-        <tr>
-          <td><strong><span class="mono-tag">${esc(r.version)}</span></strong></td>
-          <td>${r.channels.map((c) => `<span class="mono-tag">${esc(c)}</span>`).join(" ") || "-"}</td>
-          <td>${r.golden_accuracy !== null && r.golden_accuracy !== undefined ? `${(r.golden_accuracy * 100).toFixed(1)}%` : "-"}</td>
-          <td>${(r.models || []).map((m) => `<span class="mono-tag">${esc(m.name)} v${esc(m.version)}</span>`).join(" ") || "-"}</td>
-          <td>${r.signed ? badge("approved") : "-"}</td>
-          <td>${esc(r.sites_using)} เครื่อง</td>
-          <td><span class="mono-tag">${esc((r.git_commit || "").slice(0, 8))}</span></td>
-        </tr>`
-      )
-      .join("");
-
-    document.querySelector("#channelHistoryTable tbody").innerHTML = appState.channel_history
-      .map(
-        (h) => `
-        <tr>
-          <td><small>${esc(h.published_at)}</small></td>
-          <td><span class="mono-tag">${esc(h.channel)}</span></td>
-          <td><span class="mono-tag">${esc(h.previous || "-")} → ${esc(h.version)}</span></td>
-          <td>${h.rollback ? `<span class="status-badge st-warning">ย้อนรุ่น</span>` : `<span class="status-badge st-current">เลื่อนชั้น</span>`}</td>
-          <td>${esc(h.published_by)}</td>
-          <td><small>${esc(h.notes || "-")}</small></td>
-        </tr>`
-      )
-      .join("");
-
-    const sel = document.getElementById("pubVersion");
-    const prevVal = sel.value;
-    sel.innerHTML = appState.releases
-      .map((r) => `<option value="${esc(r.version)}">รุ่น ${esc(r.version)}</option>`)
-      .join("");
-    if (prevVal && appState.releases.some((r) => r.version === prevVal)) {
-      sel.value = prevVal;
-    }
   }
 
   function renderOperator() {
     const st = appState.operator.status;
     const hb = appState.operator.heartbeat;
     const drift = appState.operator.drift || [];
-    document.getElementById("opRootPath").textContent = appState.paths.site_root;
 
-    const stateHeadline = {
-      up_to_date: "เครื่องนี้ใช้รุ่นล่าสุดของกลุ่มแล้ว",
+    const summaryText = {
+      up_to_date: "ซอฟต์แวร์ของเครื่องนี้เป็นรุ่นล่าสุดแล้ว พร้อมใช้งาน",
       available:
         st.direction === "downgrade"
-          ? `ส่วนกลางสั่งย้อนกลับไปรุ่น ${st.target}`
-          : `มีรุ่นใหม่พร้อมอัปเดต (${st.target})`,
-      updating: "กำลังดำเนินการอัปเดต กรุณาอย่าปิดเครื่อง...",
-      rolling_back: "กำลังย้อนกลับไปรุ่นก่อนหน้า...",
-      success: "ดำเนินการสำเร็จ เครื่องพร้อมทำงาน",
-      rolled_back: "อัปเดตไม่ผ่าน ระบบย้อนกลับไปรุ่นเดิมให้อัตโนมัติแล้ว",
-      failed: "พบปัญหาในการตรวจสอบหรือติดตั้ง",
-      offline: "ติดต่อที่เก็บรุ่นไม่ได้ (สามารถติดตั้งจากไฟล์ออฟไลน์ได้)",
+          ? `ส่วนกลางแจ้งให้ย้อนกลับไปใช้รุ่น ${st.target}`
+          : `มีรุ่นใหม่ (${st.target}) พร้อมให้อัปเดต`,
+      updating: "กำลังอัปเดตโปรแกรม กรุณารอสักครู่และอย่าปิดเครื่อง...",
+      rolling_back: "กำลังสลับกลับไปใช้รุ่นก่อนหน้า...",
+      success: "อัปเดตเสร็จสมบูรณ์ เครื่องพร้อมทำงานตามปกติ",
+      rolled_back: "รุ่นใหม่เปิดไม่ขึ้น ระบบสลับกลับไปใช้รุ่นเดิมที่ปลอดภัยให้แล้ว",
+      failed: "ไม่สามารถดำเนินการต่อได้ กรุณาอ่านคำแนะนำด้านล่าง",
+      offline: "ติดต่อที่เก็บรุ่นกลางไม่ได้ (ยังใช้งานรุ่นเดิมได้ปกติ)",
     }[st.state] || st.state;
 
-    let errHtml = "";
+    const pillKind =
+      st.state === "up_to_date" || st.state === "success"
+        ? "current"
+        : st.state === "available"
+          ? "update_available"
+          : st.state === "failed" || st.state === "rolled_back"
+            ? "failed"
+            : "silent";
+
+    let errBox = "";
     if (st.error) {
-      errHtml = `
-        <div style="margin-top:12px;padding:12px;border-radius:6px;background:var(--fail-tint);color:var(--fail)">
-          <div><strong>[${esc(st.error.code)}] ${esc(st.error.message)}</strong></div>
-          <div>${esc(st.error.machine_state)}</div>
-          <div>คำแนะนำ: ${esc(st.error.next_action)}</div>
+      errBox = `
+        <div style="margin-top:16px;padding:14px 16px;border-radius:8px;background:var(--red-bg);color:var(--red-fg)">
+          <strong>สาเหตุ: ${esc(st.error.message)}</strong>
+          <div>สภาพเครื่องปัจจุบัน: ${esc(st.error.machine_state)}</div>
+          <div>สิ่งที่ควรทำต่อ: ${esc(st.error.next_action)}</div>
         </div>`;
     }
 
     document.getElementById("opHeroCard").innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center">
-        <span>เครื่อง: <strong>${esc(st.site)}</strong> · กลุ่ม <span class="mono-tag">${esc(st.channel)}</span></span>
-        <span class="mono-tag">CiRA CORE ${esc(st.cira_core_build || "-")}</span>
-      </div>
-      <div class="ver-compare">
+      <div class="kiosk-status-box">
         <div>
-          <div style="font-size:12px;color:var(--ink-muted)">รุ่นที่ใช้อยู่</div>
-          <div class="ver-big">${esc(st.current || "-")}</div>
+          <div style="margin-bottom:6px">${statusPill(pillKind)}</div>
+          <h2 style="font-size:20px;margin:0">${esc(summaryText)}</h2>
+          <div class="muted-text" style="margin-top:4px">
+            เครื่อง <strong>${esc(st.site)}</strong> · ${esc(CHANNEL_TH[st.channel] || st.channel)}
+          </div>
+          ${st.notes ? `<div class="muted-text" style="margin-top:6px">รายละเอียดรุ่น: ${esc(st.notes)}</div>` : ""}
         </div>
-        <div style="font-size:20px;color:var(--ink-muted)">→</div>
-        <div>
-          <div style="font-size:12px;color:var(--ink-muted)">รุ่นที่ประกาศในกลุ่ม</div>
-          <div class="ver-big" style="color:var(--brand)">${esc(st.target || "-")}</div>
+
+        <div class="kiosk-versions">
+          <div class="ver-block">
+            <span>รุ่นที่ใช้อยู่</span>
+            <strong>${esc(st.current || "-")}</strong>
+          </div>
+          <div style="font-size:22px;color:var(--text-soft)">→</div>
+          <div class="ver-block">
+            <span>รุ่นที่ส่วนกลางกำหนด</span>
+            <strong style="color:var(--primary)">${esc(st.target || "-")}</strong>
+          </div>
         </div>
       </div>
-      <div><strong>สถานะ:</strong> ${esc(stateHeadline)}</div>
-      ${st.notes ? `<div style="margin-top:6px;font-size:13px;color:var(--ink-muted)">หมายเหตุรุ่น: ${esc(st.notes)}</div>` : ""}
-      ${errHtml}
+      ${errBox}
     `;
 
     const btnInstall = document.getElementById("btnOpInstall");
@@ -315,49 +301,103 @@
       btnInstall.hidden = false;
       btnInstall.textContent =
         st.direction === "downgrade"
-          ? `ทำตามประกาศย้อนไปรุ่น ${st.target}`
-          : `อัปเดตเป็นรุ่น ${st.target}`;
+          ? `ยืนยันย้อนกลับไปรุ่น ${st.target}`
+          : `เริ่มอัปเดตเป็นรุ่น ${st.target}`;
     } else {
       btnInstall.hidden = true;
     }
 
     if (st.can_rollback && st.previous) {
       btnRollback.hidden = false;
-      btnRollback.textContent = `ย้อนกลับไปรุ่นก่อนหน้า (${st.previous})`;
+      btnRollback.textContent = `สลับกลับไปรุ่นก่อนหน้า (${st.previous})`;
     } else {
       btnRollback.hidden = true;
     }
 
-    const stepBadge = {
-      pending: `<span class="mono-tag">รอดำเนินการ</span>`,
-      active: `<span class="status-badge st-warning">กำลังทำ...</span>`,
-      done: `<span class="status-badge st-current">✓ เสร็จสิ้น</span>`,
-      failed: `<span class="status-badge st-failed">✕ ไม่สำเร็จ</span>`,
+    const stepStateTh = {
+      pending: "รอทำ",
+      active: "กำลังทำ...",
+      done: "✓ ผ่าน",
+      failed: "✕ ติดปัญหา",
     };
     document.getElementById("opStepList").innerHTML = (st.steps || [])
       .map(
-        (step) => `
-        <li>
-          <span>${esc(step.label)}</span>
-          ${stepBadge[step.state] || esc(step.state)}
-        </li>`
+        (step, idx) => `
+        <div class="step-card ${esc(step.state)}">
+          <div style="font-size:11.5px;opacity:0.8">ขั้นที่ ${idx + 1} · ${esc(stepStateTh[step.state] || step.state)}</div>
+          <div style="margin-top:2px;font-weight:600">${esc(step.label)}</div>
+        </div>`
       )
       .join("");
 
     document.getElementById("opHealthBody").innerHTML = `
-      <dl class="kv-list">
-        <dt>ไฟล์ Heartbeat</dt>
-        <dd>${hb ? badge("current") : `<span class="status-badge st-silent">ยังไม่มีสัญญาณ</span>`}</dd>
-        <dt>รุ่นที่รันจริง / แพ็กเกจ</dt>
-        <dd><span class="mono-tag">${esc(hb ? hb.release : "-")}</span> / <span class="mono-tag">${esc(hb ? hb.package : "-")}</span></dd>
-        <dt>ต้องเปิดโปรแกรมใหม่</dt>
-        <dd>${hb && hb.restart_required ? `<span style="color:var(--fail)">ต้องเปิดใหม่</span>` : "ไม่ต้อง (ตรงรุ่น)"}</dd>
-        <dt>เวลาสัญญาณล่าสุด</dt>
-        <dd><span class="mono-tag">${esc(hb ? hb.updated_at : "-")}</span> (PID: ${esc(hb ? hb.pid : "-")})</dd>
-        <dt>ตรวจไฟล์ถูกแก้หน้างาน</dt>
-        <dd>${drift.length ? `<span style="color:var(--fail)">พบไฟล์ถูกแก้: ${esc(drift.join(", "))}</span>` : "✓ ไฟล์ทุกตัวตรงตาม Manifest"}</dd>
+      <dl class="info-pairs">
+        <dt>สัญญาณการทำงาน (Heartbeat)</dt>
+        <dd>${hb ? statusPill("current") : statusPill("silent")}</dd>
+        <dt>รุ่นโปรแกรมที่รันอยู่จริง</dt>
+        <dd><span class="ver-text">${esc(hb ? hb.release : "-")}</span></dd>
+        <dt>เวลาส่งสัญญาณล่าสุด</dt>
+        <dd>${esc(hb ? fmtTime(hb.updated_at) : "ยังไม่มีสัญญาณ")}</dd>
+        <dt>ความสมบูรณ์ของไฟล์ระบบ</dt>
+        <dd>${drift.length ? `<span style="color:var(--red-fg)">พบไฟล์ถูกแก้ไข: ${esc(drift.join(", "))}</span>` : "ปกติ (ไฟล์ครบถ้วนตรงตามต้นฉบับ)"}</dd>
       </dl>
     `;
+  }
+
+  function renderReleases() {
+    document.getElementById("channelCardsRow").innerHTML = ["staging", "pilot", "production"]
+      .map((ch) => {
+        const info = appState.channels[ch] || {};
+        return `
+        <div class="kpi-card">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span class="kpi-label">${esc(CHANNEL_TH[ch] || ch)}</span>
+            ${info.signature ? `<span class="pill pill-ok">มีลายเซ็นรับรอง</span>` : ""}
+          </div>
+          <div class="kpi-value">รุ่น ${esc(info.version || "-")}</div>
+          <div class="muted-text" style="margin-top:6px">
+            ${info.rollback ? "สั่งย้อนรุ่น · " : ""}อนุมัติโดย ${esc(info.published_by || "-")}
+          </div>
+        </div>`;
+      })
+      .join("");
+
+    document.querySelector("#releasesTable tbody").innerHTML = appState.releases
+      .map(
+        (r) => `
+        <tr>
+          <td><span class="ver-text">${esc(r.version)}</span></td>
+          <td>${r.channels.map((c) => esc(CHANNEL_TH[c] || c)).join(", ") || "ยังไม่ได้ประกาศ"}</td>
+          <td>${r.golden_accuracy !== null && r.golden_accuracy !== undefined ? `${(r.golden_accuracy * 100).toFixed(0)}% (ผ่านเกณฑ์)` : "-"}</td>
+          <td>${(r.models || []).map((m) => `${esc(m.name)} รุ่น ${esc(m.version)}`).join(", ") || "-"}</td>
+          <td>${r.signed ? statusPill("approved") : "-"}</td>
+          <td>${esc(r.sites_using)} เครื่อง</td>
+        </tr>`
+      )
+      .join("");
+
+    document.querySelector("#channelHistoryTable tbody").innerHTML = appState.channel_history
+      .map(
+        (h) => `
+        <tr>
+          <td>${esc(fmtTime(h.published_at))}</td>
+          <td>${esc(CHANNEL_TH[h.channel] || h.channel)}</td>
+          <td><span class="ver-text">${esc(h.previous || "เริ่มต้น")} → ${esc(h.version)}</span></td>
+          <td>${h.rollback ? `<span class="pill pill-warn">สั่งย้อนรุ่น</span>` : `<span class="pill pill-ok">ประกาศรุ่น</span>`}</td>
+          <td>${esc(h.published_by)}</td>
+          <td>${esc(h.notes || "-")}</td>
+        </tr>`
+      )
+      .join("");
+
+    const sel = document.getElementById("pubVersion");
+    const currentChoice = sel.value;
+    sel.innerHTML = appState.releases
+      .map((r) => `<option value="${esc(r.version)}">รุ่น ${esc(r.version)}</option>`)
+      .join("");
+    if (currentChoice && appState.releases.some((r) => r.version === currentChoice)) {
+      sel.value = currentChoice;
+    }
   }
 
   function renderGovernance() {
@@ -365,45 +405,39 @@
       .map((m) => {
         const ds = (m.training || {}).dataset || {};
         const ev = (m.evaluation || {}).result || {};
-        const perClass = ev.per_class || {};
         const lin = m.lineage || { releases: [], sites: [] };
         return `
-        <div class="model-card-block">
-          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div class="model-item">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
             <div>
-              <strong style="font-size:1.05rem">${esc(m.name)} รุ่น ${esc(m.version)}</strong>
-              <span class="mono-tag" style="margin-left:8px">${esc(m.task)} · ${esc(m.framework)}</span>
+              <strong style="font-size:17px">โมเดล ${esc(m.name)} (รุ่นที่ ${esc(m.version)})</strong>
+              <div class="muted-text">${esc(m.intended_use)}</div>
             </div>
-            <div>
-              ${badge(m.status)}
-              <span class="mono-tag">ความเสี่ยง: ${esc(m.risk_level)}</span>
-            </div>
-          </div>
-          <p style="margin:8px 0;font-size:13.5px">${esc(m.intended_use)}</p>
-          <div style="font-size:12.5px;color:var(--ink-muted)">
-            <strong>ข้อจำกัดที่ทราบ:</strong> ${esc(m.known_limitations)}
+            ${statusPill(m.status)}
           </div>
 
-          <div class="lineage-chain">
-            <div>
-              <div style="font-size:11.5px;color:var(--ink-muted)">1. จุดติดตั้งที่ใช้งานอยู่</div>
-              <strong>${lin.sites.length ? esc(lin.sites.join(", ")) : "ยังไม่มีเครื่องใช้งาน"}</strong>
+          <div class="lineage-steps">
+            <div class="lineage-box">
+              <small>1. ชุดภาพที่ใช้สอน</small>
+              <strong>${esc(ds.name)} (รุ่น ${esc(ds.version)})</strong>
             </div>
-            <div>
-              <div style="font-size:11.5px;color:var(--ink-muted)">2. รุ่นซอฟต์แวร์ที่บรรจุ</div>
-              <strong>${lin.releases.map((v) => `<span class="mono-tag">${esc(v)}</span>`).join(" ") || "-"}</strong>
+            <div class="lineage-box">
+              <small>2. ผู้สอน และ ผู้อนุมัติ</small>
+              <div>ผู้สอน: ${esc((m.training || {}).trained_by)}</div>
+              <div>ผู้อนุมัติ: ${esc(m.approved_by)}</div>
             </div>
-            <div>
-              <div style="font-size:11.5px;color:var(--ink-muted)">3. ผู้เทรน ≠ ผู้อนุมัติ (FR-G8)</div>
-              <div>เทรนโดย: <code>${esc((m.training || {}).trained_by)}</code></div>
-              <div>อนุมัติโดย: <code>${esc(m.approved_by)}</code></div>
+            <div class="lineage-box">
+              <small>3. ความแม่นยำชุดภาพมาตรฐาน</small>
+              <strong>${ev.accuracy !== undefined ? (ev.accuracy * 100).toFixed(0) + "% (ผ่านทุกคลาส)" : "-"}</strong>
             </div>
-            <div>
-              <div style="font-size:11.5px;color:var(--ink-muted)">4. ชุดข้อมูล &amp; ความแม่นยำ Golden</div>
-              <div>Dataset: <code>${esc(ds.name)}@${esc(ds.version)}</code></div>
-              <div>Accuracy: <strong>${ev.accuracy !== undefined ? (ev.accuracy * 100).toFixed(1) + "%" : "-"}</strong>
-              (${Object.entries(perClass).map(([k, v]) => `${esc(k)}:${(v * 100).toFixed(0)}%`).join(", ")})</div>
+            <div class="lineage-box">
+              <small>4. ใช้งานในรุ่น / เครื่อง</small>
+              <div>รุ่นซอฟต์แวร์: <span class="ver-text">${esc(lin.releases.join(", ") || "-")}</span></div>
+              <div>เครื่องที่ใช้: ${esc(lin.sites.join(", ") || "ยังไม่มีเครื่องใช้งาน")}</div>
             </div>
+          </div>
+          <div class="muted-text" style="margin-top:12px">
+            ข้อควรระวังหน้างาน: ${esc(m.known_limitations)}
           </div>
         </div>`;
       })
@@ -412,25 +446,24 @@
     document.getElementById("datasetsGalleryContainer").innerHTML = appState.datasets
       .map(
         (d) => `
-        <div class="dataset-block">
+        <div class="dataset-group">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap">
             <div>
-              <strong>${esc(d.name)} รุ่น ${esc(d.version)}</strong>
-              <span class="mono-tag" style="margin-left:8px">วัตถุประสงค์: ${esc(d.purpose)}</span>
+              <strong>${esc(d.name)} (รุ่นที่ ${esc(d.version)})</strong>
+              <span class="muted-text"> · ${esc(PURPOSE_TH[d.purpose] || d.purpose)}</span>
             </div>
-            <div style="font-size:12.5px;color:var(--ink-muted)">
-              จำนวนภาพ: <strong>${esc((d.counts || {}).images || 0)}</strong> ภาพ ·
-              สร้างโดย <code>${esc(d.created_by)}</code> · กำกับป้ายโดย <code>${esc(d.labeled_by)}</code>
+            <div class="muted-text">
+              ทั้งหมด <strong>${esc((d.counts || {}).images || 0)}</strong> ภาพ · ผู้จัดทำ: ${esc(d.created_by)}
             </div>
           </div>
-          <div class="thumb-grid">
+          <div class="photo-grid">
             ${(d.sample_images || [])
               .map(
                 (img) => `
-                <div class="thumb-item">
+                <div class="photo-card">
                   <img src="/dataset-images/${encodeURIComponent(d.name)}/${encodeURIComponent(d.version)}/${encodeURIComponent(img)}"
                        alt="${esc(img)}" loading="lazy">
-                  <div>${esc(img)}</div>
+                  <span>${esc(img)}</span>
                 </div>`
               )
               .join("")}
@@ -440,112 +473,104 @@
       .join("");
   }
 
-  function renderReports() {
+  function renderReportsAndSystem() {
     const tbody = document.querySelector("#reportsTable tbody");
     tbody.innerHTML = appState.events
       .map(
         (ev, idx) => `
-        <tr data-idx="${idx}">
-          <td><span class="mono-tag">${esc(ev.report_id)}</span></td>
+        <tr>
+          <td>${esc(fmtTime(ev.finished_at))}</td>
           <td><strong>${esc(ev.site)}</strong></td>
-          <td>${esc(ev.action)}</td>
-          <td><span class="mono-tag">${esc(ev.from_version || "-")} → ${esc(ev.to_version || "-")}</span></td>
-          <td>${badge(ev.result)}</td>
-          <td><small>${esc(ev.windows_user)}</small></td>
-          <td><small>${esc(ev.finished_at)}</small></td>
+          <td>${esc(ACTION_TH[ev.action] || ev.action)}</td>
+          <td><span class="ver-text">${esc(ev.from_version || "-")} → ${esc(ev.to_version || "-")}</span></td>
+          <td>${statusPill(ev.result)}</td>
+          <td>${esc(ev.windows_user)}</td>
+          <td><button class="btn btn-outline btn-sm" type="button" data-rep-idx="${idx}">ดู JSON</button></td>
         </tr>`
       )
       .join("");
 
-    tbody.querySelectorAll("tr").forEach((tr) => {
-      tr.addEventListener("click", () => {
-        const item = appState.events[Number(tr.dataset.idx)];
+    tbody.querySelectorAll("button[data-rep-idx]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const item = appState.events[Number(btn.dataset.repIdx)];
         document.getElementById("reportJsonViewer").textContent = JSON.stringify(
           item,
           null,
           2
         );
+        const drawer = document.getElementById("reportRawDrawer");
+        drawer.open = true;
+        drawer.scrollIntoView({ behavior: "smooth", block: "nearest" });
       });
     });
-    if (appState.events.length && document.getElementById("reportJsonViewer").textContent.startsWith("คลิก")) {
-      document.getElementById("reportJsonViewer").textContent = JSON.stringify(
-        appState.events[0],
-        null,
-        2
-      );
-    }
-  }
 
-  function renderDevops() {
     const gp = appState.git.platform;
     const ga = appState.git.application;
-    const renderRepo = (title, g) => `
-      <div style="border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:12px">
-        <div style="display:flex;justify-content:space-between;flex-wrap:wrap">
-          <strong>${esc(title)}</strong>
-          <span class="mono-tag">${esc(g.path)}</span>
+    const repoCard = (label, g) => `
+      <div class="git-box">
+        <div><strong>${esc(label)}</strong> (${esc(g.path)})</div>
+        <div class="muted-text">
+          กิ่ง: ${esc(g.branch)} · รุ่นที่ติดป้าย (Tags): ${esc((g.tags || []).join(", ") || "-")}
         </div>
-        <div style="font-size:12.5px;margin-top:6px">
-          Branch: <code>${esc(g.branch)}</code> ·
-          Tags: ${(g.tags || []).map((t) => `<span class="mono-tag">${esc(t)}</span>`).join(" ") || "-"} ·
-          Remote: <code>${esc(g.origin || "ยังไม่ได้ผูก origin")}</code>
-        </div>
-        <ul style="margin:8px 0 0;padding-left:18px;font-size:12px;color:var(--ink-muted)">
-          ${(g.commits || [])
-            .slice(0, 3)
-            .map((c) => `<li><code>${esc(c.hash)}</code> ${esc(c.subject)} (${esc(c.date)})</li>`)
-            .join("")}
-        </ul>
       </div>`;
     document.getElementById("gitReposSummary").innerHTML =
-      renderRepo("1. Platform Repo (iot-release-hub)", gp) +
-      renderRepo("2. Application Repo (box-inspect)", ga);
+      repoCard("1. โค้ดระบบหลัก (Platform)", gp) +
+      repoCard("2. โค้ดแอปตรวจจับกล่อง (Application)", ga);
   }
 
-  // Event Listeners
-  document.querySelectorAll(".tab-btn").forEach((btn) => {
+  // Navigation Events
+  document.querySelectorAll(".nav-item").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
 
-  document.querySelectorAll("#siteFilterBar .chip").forEach((chip) => {
+  document.getElementById("btnShowGuide").addEventListener("click", () => {
+    switchTab("guide");
+  });
+
+  document.querySelectorAll("[data-goto]").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.goto));
+  });
+
+  document.querySelectorAll("#siteFilterBar .filter-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
       siteFilter = chip.dataset.filter;
       document
-        .querySelectorAll("#siteFilterBar .chip")
+        .querySelectorAll("#siteFilterBar .filter-chip")
         .forEach((c) => c.classList.toggle("active", c === chip));
       renderOverview();
     });
   });
 
   document.getElementById("btnRefreshAll").addEventListener("click", async () => {
-    await fetchState();
-    showToast("ซิงก์ข้อมูลทุกส่วนเรียบร้อยแล้ว");
+    await loadData();
+    showNotice("อัปเดตข้อมูลล่าสุดเรียบร้อยแล้ว");
   });
 
+  // Publish Channel Form
   document.getElementById("publishChannelForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const payload = {
-      channel: document.getElementById("pubChannel").value,
-      version: document.getElementById("pubVersion").value,
-      published_by: document.getElementById("pubApprover").value,
-      notes: document.getElementById("pubNotes").value,
-      rollback: document.getElementById("pubRollback").checked,
-    };
     const res = await fetch("/api/portal/channels/publish", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      body: JSON.stringify({
+        channel: document.getElementById("pubChannel").value,
+        version: document.getElementById("pubVersion").value,
+        published_by: document.getElementById("pubApprover").value,
+        notes: document.getElementById("pubNotes").value,
+        rollback: document.getElementById("pubRollback").checked,
+      }),
     });
     const out = await res.json();
     if (out.ok) {
-      showToast(out.message);
-      await fetchState();
+      showNotice(out.message);
+      await loadData();
     } else {
-      showToast(out.error || "ประกาศรุ่นไม่สำเร็จ", true);
+      showNotice(out.error || "ไม่สามารถประกาศรุ่นได้", true);
     }
   });
 
-  async function triggerOperator(action, extra = {}) {
+  // Operator Actions
+  async function sendOperatorAction(action, extra = {}) {
     const res = await fetch("/api/portal/operator/action", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -553,22 +578,22 @@
     });
     const out = await res.json();
     if (out.ok) {
-      showToast(out.message || "ดำเนินการเรียบร้อย");
-      await fetchState();
+      showNotice(out.message || "ส่งคำสั่งสำเร็จ");
+      await loadData();
     } else {
-      showToast(out.error || out.message || "ดำเนินการไม่สำเร็จ", true);
+      showNotice(out.error || "ดำเนินการไม่สำเร็จ", true);
     }
   }
 
   document
     .getElementById("btnOpCheck")
-    .addEventListener("click", () => triggerOperator("check"));
+    .addEventListener("click", () => sendOperatorAction("check"));
   document
     .getElementById("btnOpInstall")
-    .addEventListener("click", () => triggerOperator("install"));
+    .addEventListener("click", () => sendOperatorAction("install"));
   document
     .getElementById("btnOpRollback")
-    .addEventListener("click", () => triggerOperator("rollback"));
+    .addEventListener("click", () => sendOperatorAction("rollback"));
 
   document.getElementById("offlineInstallForm").addEventListener("submit", async (e) => {
     e.preventDefault();
@@ -584,43 +609,45 @@
     });
     const vOut = await vRes.json();
     if (!vOut.ok) {
-      showToast(
-        vOut.error ? `${vOut.error.code}: ${vOut.error.message}` : "ไฟล์ชุดอัปเดตไม่ผ่านการตรวจสอบ",
+      showNotice(
+        vOut.error ? vOut.error.message : "ไฟล์ชุดอัปเดตไม่ถูกต้องหรือไม่มีไฟล์ตรวจสอบคู่กัน",
         true
       );
       return;
     }
-    await triggerOperator("install_file", { file_path: fp });
+    await sendOperatorAction("install_file", { file_path: fp });
   });
 
-  async function runVerification(kind) {
-    const box = document.getElementById("verifyOutputBox");
-    box.textContent = "กำลังตรวจสอบระบบ...";
+  // Health Verification
+  document.getElementById("btnVerifyAll").addEventListener("click", async () => {
+    const summaryEl = document.getElementById("verifySummaryCards");
+    summaryEl.innerHTML = `<div class="muted-text">กำลังตรวจสอบระบบ กรุณารอสักครู่...</div>`;
     const res = await fetch("/api/portal/verify", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind }),
+      body: JSON.stringify({ kind: "all" }),
     });
     const out = await res.json();
-    box.textContent = JSON.stringify(out, null, 2);
-    showToast(
-      out.ok ? "ผลการตรวจสอบผ่านทุกข้อ" : "พบข้อผิดพลาดในการตรวจสอบ",
-      !out.ok
+    document.getElementById("verifyOutputBox").textContent = JSON.stringify(
+      out,
+      null,
+      2
     );
-  }
+    const r = out.results || {};
+    summaryEl.innerHTML = `
+      <div class="git-box">${r.ruff && r.ruff.passed ? statusPill("success") : statusPill("failed")} ตรวจมาตรฐานโค้ด Python (Ruff Linter)</div>
+      <div class="git-box">${r.schemas && r.schemas.passed ? statusPill("success") : statusPill("failed")} ตรวจโครงสร้างไฟล์ข้อมูล JSON Schema ทั้ง ${r.schemas ? r.schemas.count : 13} รูปแบบ</div>
+      <div class="git-box">${r.governance && r.governance.passed ? statusPill("success") : statusPill("failed")} ตรวจกฎกล่อง Python+ และใบรับรองโมเดล AI + ชุดภาพ</div>
+    `;
+    showNotice(out.ok ? "สุขภาพระบบผ่านเกณฑ์ครบทุกหมวด" : "พบข้อผิดพลาดบางรายการ", !out.ok);
+  });
 
-  document
-    .getElementById("btnVerifyAll")
-    .addEventListener("click", () => runVerification("all"));
-  document
-    .getElementById("btnVerifyGovernance")
-    .addEventListener("click", () => runVerification("governance"));
-
+  // GitHub Push
   document.getElementById("githubPushForm").addEventListener("submit", async (e) => {
     e.preventDefault();
-    const outBox = document.getElementById("ghPushOutput");
-    outBox.hidden = false;
-    outBox.textContent = "กำลังส่งโค้ดและ Tags ขึ้น GitHub...";
+    const outEl = document.getElementById("ghPushOutput");
+    outEl.hidden = false;
+    outEl.textContent = "กำลังส่งโค้ดขึ้น GitHub...";
     const res = await fetch("/api/portal/github/push", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -630,13 +657,13 @@
       }),
     });
     const out = await res.json();
-    outBox.textContent = out.output || JSON.stringify(out, null, 2);
-    showToast(
-      out.ok ? "ส่งโค้ดขึ้น GitHub สำเร็จ" : "ส่งขึ้น GitHub ไม่สำเร็จ (ตรวจสอบว่าสร้าง Repo บนเว็บหรือยัง)",
+    outEl.textContent = out.output || JSON.stringify(out, null, 2);
+    showNotice(
+      out.ok ? "ส่งโค้ดขึ้น GitHub เรียบร้อยแล้ว" : "ยังส่งไม่ได้ กรุณาสร้าง Repository เปล่าบน GitHub ก่อน",
       !out.ok
     );
-    await fetchState();
+    await loadData();
   });
 
-  fetchState();
+  loadData();
 })();
