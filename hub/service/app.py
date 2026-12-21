@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import datetime as dt
 import json
 import os
@@ -18,6 +19,7 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from starlette.routing import Route
 
+from hub.service.config import verify_password
 from hub.service.db import connect_db
 from hub.service.ingest import ingest_store
 from release_hub._io import VALID_CHANNELS, parse_semver, utc_now_iso
@@ -200,6 +202,7 @@ def create_hub_app(
     silent_after_days: int = 7,
     ingest_interval_sec: float = 60.0,
     enable_background_loop: bool = True,
+    auth_users: dict[str, str] | None = None,
 ) -> Starlette:
     """Create the read-only Hub ASGI application."""
     resolved_store = store_dir or Path(os.environ.get("RHUB_STORE", "./store"))
@@ -663,6 +666,27 @@ def create_hub_app(
     starlette_app = Starlette(routes=routes, lifespan=lifespan)
 
     # Outermost ASGI guard: enforce GET-only across ALL paths (FR-H6 / TC-H06)
+    # and optional HTTP Basic login for every path except /api/health.
+    users_map = dict(auth_users or {})
+
+    def _authorized(scope: Any) -> bool:
+        if not users_map or scope.get("path") == "/api/health":
+            return True
+        for k, v in scope.get("headers", []):
+            if k.lower() != b"authorization":
+                continue
+            raw = v.decode("latin-1")
+            if not raw.lower().startswith("basic "):
+                return False
+            try:
+                decoded = base64.b64decode(raw[6:].strip()).decode("utf-8")
+            except (ValueError, UnicodeDecodeError):
+                return False
+            user, _, pwd = decoded.partition(":")
+            stored = users_map.get(user)
+            return bool(stored) and verify_password(pwd, stored)
+        return False
+
     class ReadOnlyGuardMiddleware:
         def __init__(self, inner_app: Any) -> None:
             self.inner = inner_app
@@ -677,6 +701,11 @@ def create_hub_app(
                 resp.headers["Allow"] = "GET"
                 await resp(scope, receive, send)
                 return
+            if scope["type"] == "http" and not _authorized(scope):
+                resp = _error_response(401, "unauthorized", "Login required")
+                resp.headers["WWW-Authenticate"] = 'Basic realm="Release Hub", charset="UTF-8"'
+                await resp(scope, receive, send)
+                return
             await self.inner(scope, receive, send)
 
     guarded: Any = ReadOnlyGuardMiddleware(starlette_app)
@@ -684,4 +713,8 @@ def create_hub_app(
     return guarded
 
 
-app = create_hub_app(enable_background_loop=False)
+def __getattr__(name: str) -> Any:
+    """Lazily build module-level `app` for `uvicorn hub.service.app:app` without side effects."""
+    if name == "app":
+        return create_hub_app(enable_background_loop=False)
+    raise AttributeError(name)

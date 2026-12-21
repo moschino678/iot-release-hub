@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import datetime as dt
 import json
 import time
@@ -45,11 +46,20 @@ class AsgiClient:
         if state is not None:
             state.close()
 
-    def get(self, url: str) -> _AsgiResponse:
-        return self.request("GET", url)
+    def get(self, url: str, headers: dict[str, str] | None = None) -> _AsgiResponse:
+        return self.request("GET", url, headers=headers)
 
-    def request(self, method: str, url: str, body: bytes = b"") -> _AsgiResponse:
+    def request(
+        self,
+        method: str,
+        url: str,
+        body: bytes = b"",
+        headers: dict[str, str] | None = None,
+    ) -> _AsgiResponse:
         parsed = urllib.parse.urlsplit(url)
+        raw_headers = [(b"host", b"hub.local")]
+        for hk, hv in (headers or {}).items():
+            raw_headers.append((hk.lower().encode("latin-1"), hv.encode("latin-1")))
         scope = {
             "type": "http",
             "asgi": {"version": "3.0"},
@@ -59,7 +69,7 @@ class AsgiClient:
             "path": parsed.path or "/",
             "raw_path": (parsed.path or "/").encode("ascii"),
             "query_string": parsed.query.encode("ascii"),
-            "headers": [(b"host", b"hub.local")],
+            "headers": raw_headers,
             "client": ("127.0.0.1", 50000),
             "server": ("hub.local", 80),
         }
@@ -274,7 +284,7 @@ def test_hub_api_readonly_rebuild_fault_tolerance_and_lineage_tc_h04_to_h10_tc_g
         app_dir=sample_app_repo,
         out_dir=tmp_path / "dist",
         model_store=m_store,
-        pipeline_run="https://dev.azure.com/org/proj/_build/results?buildId=77",
+        pipeline_run="https://github.com/org/box-inspect/actions/runs/77",
     )
     publish_bundle(bundle_path=bundle, store_dir=store)
     publish_channel(
@@ -283,48 +293,57 @@ def test_hub_api_readonly_rebuild_fault_tolerance_and_lineage_tc_h04_to_h10_tc_g
         channel="staging",
         version="0.1.0",
         published_by="approver.two",
-        pipeline_run="https://dev.azure.com/org/proj/_build/results?buildId=77",
+        pipeline_run="https://github.com/org/box-inspect/actions/runs/77",
     )
 
     # TC-H04: Write 3 events (2 installs + 1 rollback) AND 1 corrupted non-JSON file (TC-H10)
+    # Use timestamps relative to current UTC time so reports stay within silent_after_days=7.
+    now_utc = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    ts1 = (now_utc - dt.timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    id1 = (now_utc - dt.timedelta(days=3)).strftime("%Y%m%dT%H%M%SZ") + "-install"
+    ts2 = (now_utc - dt.timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    id2 = (now_utc - dt.timedelta(days=2)).strftime("%Y%m%dT%H%M%SZ") + "-rollback"
+    ts3 = (now_utc - dt.timedelta(days=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    id3 = (now_utc - dt.timedelta(days=1)).strftime("%Y%m%dT%H%M%SZ") + "-install"
+
     rep_dir = store / "reports" / "plant-a-line-1"
     atomic_write_json(
-        rep_dir / "20261201T010000Z-install.json",
+        rep_dir / f"{id1}.json",
         _make_report(
-            report_id="20261201T010000Z-install",
+            report_id=id1,
             site="plant-a-line-1",
             channel="staging",
             action="install",
             from_ver=None,
             to_ver="0.0.9",
             curr_ver="0.0.9",
-            finished_at="2026-12-01T01:00:00Z",
+            finished_at=ts1,
         ),
     )
     atomic_write_json(
-        rep_dir / "20261202T010000Z-rollback.json",
+        rep_dir / f"{id2}.json",
         _make_report(
-            report_id="20261202T010000Z-rollback",
+            report_id=id2,
             site="plant-a-line-1",
             channel="staging",
             action="rollback",
             from_ver="0.0.9",
             to_ver="0.0.8",
             curr_ver="0.0.8",
-            finished_at="2026-12-02T01:00:00Z",
+            finished_at=ts2,
         ),
     )
     atomic_write_json(
-        rep_dir / "20261203T010000Z-install.json",
+        rep_dir / f"{id3}.json",
         _make_report(
-            report_id="20261203T010000Z-install",
+            report_id=id3,
             site="plant-a-line-1",
             channel="staging",
             action="install",
             from_ver="0.0.8",
             to_ver="0.1.0",
             curr_ver="0.1.0",
-            finished_at="2026-12-03T01:00:00Z",
+            finished_at=ts3,
         ),
     )
     (rep_dir / "corrupted-broken.json").write_text("{not-valid-json", encoding="utf-8")
@@ -353,7 +372,7 @@ def test_hub_api_readonly_rebuild_fault_tolerance_and_lineage_tc_h04_to_h10_tc_g
         rels = client.get("/api/apps/box-inspect/releases").json()["releases"]
         assert len(rels) == 1
         assert rels[0]["sites_using"] == 1
-        assert "buildId=77" in rels[0]["pipeline_run"]
+        assert "runs/77" in rels[0]["pipeline_run"]
 
         # TC-G11: Full lineage from active site -> release -> model -> dataset -> trainer/approver
         m_detail = client.get("/api/apps/box-inspect/models/shapes/1").json()
@@ -410,15 +429,20 @@ def test_scale_50_sites_5_applications_tc_n13(tmp_path: Path) -> None:
                 "rollback": False,
             },
         )
+        recent_ts = (
+            dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2)
+        ).strftime("%Y-%m-%dT%H:%M:%SZ")
+        recent_id = recent_ts.replace("-", "").replace(":", "") + "-install"
         for s in sites:
             atomic_write_json(
-                store / "reports" / s["site"] / "20261205T010000Z-install.json",
+                store / "reports" / s["site"] / f"{recent_id}.json",
                 _make_report(
-                    report_id="20261205T010000Z-install",
+                    report_id=recent_id,
                     app=app_name,
                     site=s["site"],
                     to_ver="1.0.0",
                     curr_ver="1.0.0",
+                    finished_at=recent_ts,
                 ),
             )
 
@@ -434,3 +458,45 @@ def test_scale_50_sites_5_applications_tc_n13(tmp_path: Path) -> None:
             assert ov["counts"]["total"] == 10
     elapsed = time.monotonic() - t0
     assert elapsed < 3.0
+
+
+def test_hub_basic_auth_and_config_roundtrip(tmp_path: Path) -> None:
+    """Hub config persistence, PBKDF2-SHA256 verification, and HTTP Basic Auth guard."""
+    from hub.service.config import HubConfig, hash_password, load_config, save_config
+
+    store = tmp_path / "auth-store"
+    store.mkdir()
+    cfg_path = tmp_path / "hub-config.json"
+    cfg = HubConfig(
+        store=store,
+        db=tmp_path / "hub.sqlite3",
+        port=8088,
+        users={"supervisor": hash_password("s3cr3t-pass")},
+    )
+    save_config(cfg, cfg_path)
+    loaded = load_config(cfg_path)
+    assert loaded.port == 8088
+    assert loaded.auth_enabled is True
+
+    hub_app = create_hub_app(
+        store_dir=loaded.store,
+        db_path=loaded.db,
+        enable_background_loop=False,
+        auth_users=loaded.users,
+    )
+    with AsgiClient(hub_app) as client:
+        # /api/health stays open for monitoring probes
+        assert client.get("/api/health").status_code == 200
+        # Protected endpoints require valid Basic Auth
+        r_no_auth = client.get("/api/apps")
+        assert r_no_auth.status_code == 401
+        assert "Basic" in r_no_auth.headers.get("www-authenticate", "")
+
+        bad_tok = base64.b64encode(b"supervisor:wrong").decode("ascii")
+        r_bad = client.get("/api/apps", headers={"Authorization": f"Basic {bad_tok}"})
+        assert r_bad.status_code == 401
+
+        good_tok = base64.b64encode(b"supervisor:s3cr3t-pass").decode("ascii")
+        r_good = client.get("/api/apps", headers={"Authorization": f"Basic {good_tok}"})
+        assert r_good.status_code == 200
+

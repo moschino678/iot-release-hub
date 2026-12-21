@@ -26,6 +26,16 @@ on:
         required: false
         type: string
         default: "cira-pipeline-2026"
+      golden_set:
+        description: "Optional golden image set directory relative to app repo"
+        required: false
+        type: string
+        default: ""
+      golden_endpoint:
+        description: "Optional HTTP endpoint of live CiRA CORE golden evaluation flow"
+        required: false
+        type: string
+        default: ""
     secrets:
       RHUB_SIGNING_KEY:
         description: "Optional hex-encoded Ed25519 private key for signing bundles and channels"
@@ -75,13 +85,19 @@ jobs:
           RHUB_SIGNING_KEY: ${{ secrets.RHUB_SIGNING_KEY }}
         run: |
           $runUrl = "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-          rhub golden eval --out golden-result.json
-          rhub bundle build --model-store "${{ inputs.model_store }}" --golden-result golden-result.json --pipeline-run "$runUrl" --out-dir dist
+          if ("${{ inputs.golden_set }}" -ne "" -and "${{ inputs.golden_endpoint }}" -ne "") {
+            rhub golden eval --set "${{ inputs.golden_set }}" --flow-endpoint "${{ inputs.golden_endpoint }}" --out golden-result.json
+          }
+          if (Test-Path golden-result.json) {
+            rhub bundle build --model-store "${{ inputs.model_store }}" --golden-result golden-result.json --pipeline-run "$runUrl" --out-dir dist
+          } else {
+            rhub bundle build --model-store "${{ inputs.model_store }}" --pipeline-run "$runUrl" --out-dir dist
+          }
           Get-ChildItem dist\*.tar.gz | ForEach-Object {
             if ($env:RHUB_SIGNING_KEY) {
               $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
               Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
-              rhub sign $_.FullName --key $keyFile --key-id "${{ inputs.signing_key_id }}"
+              rhub sign $_.FullName --key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
               Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
             }
             rhub store publish-bundle $_.FullName --store "${{ inputs.store }}"
@@ -102,7 +118,7 @@ jobs:
           if ($env:RHUB_SIGNING_KEY) {
             $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
             Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
-            rhub store publish-channel staging "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key $keyFile --key-id "${{ inputs.signing_key_id }}"
+            rhub store publish-channel staging "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
             Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
           } else {
             rhub store publish-channel staging "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
@@ -124,7 +140,7 @@ jobs:
           if ($env:RHUB_SIGNING_KEY) {
             $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
             Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
-            rhub store publish-channel pilot "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key $keyFile --key-id "${{ inputs.signing_key_id }}"
+            rhub store publish-channel pilot "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
             Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
           } else {
             rhub store publish-channel pilot "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
@@ -146,7 +162,7 @@ jobs:
           if ($env:RHUB_SIGNING_KEY) {
             $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
             Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
-            rhub store publish-channel production "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key $keyFile --key-id "${{ inputs.signing_key_id }}"
+            rhub store publish-channel production "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
             Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
           } else {
             rhub store publish-channel production "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl"

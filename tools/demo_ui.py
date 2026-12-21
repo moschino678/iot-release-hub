@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import datetime as dt
 import json
 import os
 import subprocess
@@ -169,7 +170,7 @@ def prepare_demo_environment(demo_dir: Path) -> dict[str, Path]:
         app_dir=app_repo,
         out_dir=demo_dir / "dist",
         model_store=m_store,
-        pipeline_run="https://dev.azure.com/cira-org/factory/_build/results?buildId=101",
+        pipeline_run="https://github.com/cira-org/box-inspect/actions/runs/101",
     )
     publish_bundle(bundle_path=b010, store_dir=store_dir)
     for ch in ("staging", "pilot", "production"):
@@ -179,7 +180,7 @@ def prepare_demo_environment(demo_dir: Path) -> dict[str, Path]:
             channel=ch,
             version="0.1.0",
             published_by="dr.somsak.qa",
-            pipeline_run="https://dev.azure.com/cira-org/factory/_build/results?buildId=101",
+            pipeline_run="https://github.com/cira-org/box-inspect/actions/runs/101",
             notes="รุ่นมาตรฐานเริ่มต้นของสายการผลิต",
         )
 
@@ -212,7 +213,7 @@ def prepare_demo_environment(demo_dir: Path) -> dict[str, Path]:
         app_dir=app_repo,
         out_dir=demo_dir / "dist",
         model_store=m_store,
-        pipeline_run="https://dev.azure.com/cira-org/factory/_build/results?buildId=108",
+        pipeline_run="https://github.com/cira-org/box-inspect/actions/runs/108",
     )
     publish_bundle(bundle_path=b020, store_dir=store_dir)
     for ch in ("staging", "pilot"):
@@ -222,11 +223,16 @@ def prepare_demo_environment(demo_dir: Path) -> dict[str, Path]:
             channel=ch,
             version="0.2.0",
             published_by="dr.somsak.qa",
-            pipeline_run="https://dev.azure.com/cira-org/factory/_build/results?buildId=108",
+            pipeline_run="https://github.com/cira-org/box-inspect/actions/runs/108",
             notes="ปรับความไวการตรวจรอยบุบที่มุมกล่อง และลดผลเตือนหลอกภายใต้แสงสะท้อน",
         )
 
     # Seed diverse site reports so Hub Dashboard showcases all 5 status badges
+    now_utc = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+    t_a1 = (now_utc - dt.timedelta(hours=6)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    t_a2 = (now_utc - dt.timedelta(hours=5)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    t_b1 = (now_utc - dt.timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    t_b2 = (now_utc - dt.timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M:%SZ")
     sample_reports = [
         (
             "plant-a-line-1",
@@ -238,7 +244,7 @@ def prepare_demo_environment(demo_dir: Path) -> dict[str, Path]:
             "0.1.0",
             False,
             None,
-            "2026-12-07T08:00:00Z",
+            t_a1,
         ),
         (
             "plant-a-line-2",
@@ -250,7 +256,7 @@ def prepare_demo_environment(demo_dir: Path) -> dict[str, Path]:
             "0.1.0",
             False,
             None,
-            "2026-12-07T09:15:00Z",
+            t_a2,
         ),
         (
             "plant-b-line-1",
@@ -262,7 +268,7 @@ def prepare_demo_environment(demo_dir: Path) -> dict[str, Path]:
             "0.1.0",
             True,
             None,
-            "2026-12-08T01:10:00Z",
+            t_b1,
         ),
         (
             "plant-b-line-2",
@@ -274,7 +280,7 @@ def prepare_demo_environment(demo_dir: Path) -> dict[str, Path]:
             "0.0.9",
             False,
             "E-HEALTH",
-            "2026-12-08T01:45:00Z",
+            t_b2,
         ),
         # plant-c-line-1 intentionally has no report -> displays as 'ไม่รายงาน' (silent)
     ]

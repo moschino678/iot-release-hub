@@ -1,8 +1,16 @@
-"""Launch the real Release Hub Service reading live from D:\\ReleaseStore (every 60s)."""
+"""Launch the real Release Hub Service reading live from Release Store (every 60s).
+
+Supports:
+  - JSON config file (`--config`, default `C:\\ProgramData\\ReleaseHub\\hub-config.json` if present)
+  - Optional HTTP Basic authentication (`users` map in config, PBKDF2-SHA256 hashed)
+  - Rotating file logging (`5 x 5 MB` in `log_dir`)
+  - User management helper (`--add-user <name> --password <pwd> --config <path>`)
+"""
 
 from __future__ import annotations
 
 import argparse
+import getpass
 import os
 import sys
 import webbrowser
@@ -20,29 +28,101 @@ for p in (str(REPO_ROOT), str(SRC_ROOT)):
 os.environ["RHUB_PLATFORM_ROOT"] = str(REPO_ROOT)
 
 from hub.service.app import create_hub_app  # noqa: E402
+from hub.service.config import (  # noqa: E402
+    DEFAULT_CONFIG_PATH,
+    hash_password,
+    load_config,
+    save_config,
+    setup_logging,
+)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Start Release Hub Dashboard Service")
-    parser.add_argument("--store", default=r"D:\ReleaseStore", help="Real Release Store path")
     parser.add_argument(
-        "--db", default=r"D:\ReleaseStore\hub-cache.sqlite3", help="SQLite cache path"
+        "--config",
+        default=None,
+        help=f"Path to hub-config.json (auto-loaded if {DEFAULT_CONFIG_PATH} exists)",
     )
-    parser.add_argument("--host", default="127.0.0.1", help="Bind host")
-    parser.add_argument("--port", type=int, default=8080, help="Bind port (default 8080)")
+    parser.add_argument("--store", default=None, help="Release Store path (overrides config)")
+    parser.add_argument("--db", default=None, help="SQLite cache path (overrides config)")
+    parser.add_argument("--host", default=None, help="Bind host (overrides config)")
+    parser.add_argument("--port", type=int, default=None, help="Bind port (overrides config)")
+    parser.add_argument("--log-dir", default=None, help="Log directory (overrides config)")
     parser.add_argument("--no-browser", action="store_true", help="Do not auto-open browser")
-    args = parser.parse_args()
+    parser.add_argument(
+        "--init-config",
+        action="store_true",
+        help="Write default hub-config.json to --config path and exit",
+    )
+    parser.add_argument(
+        "--add-user",
+        default=None,
+        help="Add or update a Basic Auth user in --config and exit",
+    )
+    parser.add_argument(
+        "--password",
+        default=None,
+        help="Password for --add-user (prompted securely if omitted)",
+    )
+    args = parser.parse_args(argv)
+
+    cfg_path: Path | None
+    if args.config:
+        cfg_path = Path(args.config)
+    elif DEFAULT_CONFIG_PATH.is_file():
+        cfg_path = DEFAULT_CONFIG_PATH
+    else:
+        cfg_path = None
+
+    cfg = load_config(cfg_path)
+    if args.store:
+        cfg.store = Path(args.store)
+    if args.db:
+        cfg.db = Path(args.db)
+    elif cfg_path is None:
+        cfg.db = cfg.store / "hub-cache.sqlite3"
+    if args.host:
+        cfg.host = args.host
+    if args.port is not None:
+        cfg.port = args.port
+    if args.log_dir:
+        cfg.log_dir = Path(args.log_dir)
+
+    if args.init_config or args.add_user:
+        target_cfg = cfg_path or DEFAULT_CONFIG_PATH
+        if args.add_user:
+            pwd = args.password or getpass.getpass(f"Password for {args.add_user}: ")
+            cfg.users[args.add_user] = hash_password(pwd)
+        save_config(cfg, target_cfg)
+        if args.add_user:
+            print(f"[OK] Saved user '{args.add_user}' to {target_cfg}")
+        else:
+            print(f"[OK] Wrote Hub config to {target_cfg}")
+        return 0
+
+    logger = setup_logging(cfg.log_dir)
+    logger.info(
+        "Starting Release Hub (store=%s, db=%s, host=%s, port=%d, auth=%s)",
+        cfg.store,
+        cfg.db,
+        cfg.host,
+        cfg.port,
+        "enabled" if cfg.auth_enabled else "disabled",
+    )
 
     hub_app = create_hub_app(
-        store_dir=Path(args.store),
-        db_path=Path(args.db),
-        ingest_interval_sec=60.0,
+        store_dir=cfg.store,
+        db_path=cfg.db,
+        silent_after_days=cfg.silent_after_days,
+        ingest_interval_sec=cfg.ingest_interval_sec,
+        auth_users=cfg.users,
     )
-    url = f"http://{args.host}:{args.port}"
-    print(f"Release Hub กำลังอ่านข้อมูลจริงจาก {args.store} -> {url} (กด Ctrl+C เพื่อปิด)")
+    url = f"http://{cfg.host}:{cfg.port}"
+    print(f"Release Hub กำลังอ่านข้อมูลจริงจาก {cfg.store} -> {url} (กด Ctrl+C เพื่อปิด)")
     if not args.no_browser:
         webbrowser.open(url)
-    uvicorn.run(hub_app, host=args.host, port=args.port)
+    uvicorn.run(hub_app, host=cfg.host, port=cfg.port)
     return 0
 
 

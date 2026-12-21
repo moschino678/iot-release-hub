@@ -23,6 +23,7 @@ jobs:
       - name: Run Ruff & Static Governance Checks
         run: |
           python -m ruff check .
+          python -X utf8 tools/check_docs.py
           python -m pytest tests/unit/test_static_and_schemas.py -v
 
   unit-tests:

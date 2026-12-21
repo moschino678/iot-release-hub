@@ -16,10 +16,10 @@
 d:\ciracore
 ├── pyproject.toml              # ตั้งค่าแพ็กเกจ release-hub, ruff และ pytest
 ├── VERSION                     # เวอร์ชันของ platform
+├── .github/workflows/          # GitHub Actions workflows (platform-ci, app-release, rollback-channel)
+├── docs/                       # ชุดเอกสารวิศวกรรมครบทุกหมวด (01-initiation ถึง 08-project และ ADRs)
 ├── design/tokens.css           # Design tokens ของระบบ "Release Hub"
 ├── schemas/                    # JSON Schema (2020-12) และไฟล์ตัวอย่างที่ผ่าน schema
-├── templates/app/              # โครงต้นแบบสำหรับคำสั่ง rhub app init
-├── .github/workflows/          # GitHub Actions workflows (platform-ci, app-release, rollback-channel)
 ├── src/
 │   ├── release_hub/            # เครื่องมือ CLI `rhub` สำหรับ Dev, Pipeline และ Fleet Report
 │   └── release_hub_runtime/    # โมดูลเขียน heartbeat.json ในกล่อง Python+ (stdlib เท่านั้น)

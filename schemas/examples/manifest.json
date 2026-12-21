@@ -9,7 +9,7 @@
   "cira_core_builds": ["1.9.4@260516"],
   "python": "3.10",
   "main_flow": "flows/main.npj",
-  "pipeline_run": "https://dev.azure.com/org/proj/_build/results?buildId=42",
+  "pipeline_run": "https://github.com/org/box-inspect/actions/runs/42",
   "golden_result": {
     "accuracy": 1.0,
     "per_class": {

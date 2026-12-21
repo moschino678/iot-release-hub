@@ -58,7 +58,7 @@ jobs:
           if ($env:RHUB_SIGNING_KEY) {
             $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
             Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
-            rhub store publish-channel "${{ inputs.channel }}" "${{ inputs.version }}" --app "${{ inputs.app }}" --store "${{ inputs.store }}" --rollback --notes-file $notesFile --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key $keyFile --key-id "${{ inputs.signing_key_id }}"
+            rhub store publish-channel "${{ inputs.channel }}" "${{ inputs.version }}" --app "${{ inputs.app }}" --store "${{ inputs.store }}" --rollback --notes-file $notesFile --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
             Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
           } else {
             rhub store publish-channel "${{ inputs.channel }}" "${{ inputs.version }}" --app "${{ inputs.app }}" --store "${{ inputs.store }}" --rollback --notes-file $notesFile --published-by "${{ github.actor }}" --pipeline-run "$runUrl"

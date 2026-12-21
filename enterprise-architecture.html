@@ -6,12 +6,12 @@
 <title>IoT Release Hub: Enterprise Architecture</title>
 <style>
 :root {
-  --ground: #F2F6F5; --surface: #FFFFFF; --surface-sunken: #E4ECEA; --line: #CBDAD6;
-  --ink: #0C1D1B; --ink-muted: #495E5B;
-  --chrome: #0A1F1C; --on-chrome: #EEF7F5; --chrome-muted: #9ABAB4; --chrome-line: #163833;
-  --brand: #0A6B62; --brand-strong: #065049; --brand-tint: #DBF3F0; --on-brand: #FFFFFF;
-  --ok: #14693B; --ok-tint: #DBF3E5; --wait: #7A4800; --wait-tint: #FDF0D0;
-  --restart: #533FAD; --restart-tint: #EAE6FC; --fail: #A62035; --fail-tint: #FCE3E7;
+  --ground: #F3F5F8; --surface: #FFFFFF; --surface-sunken: #E8ECF1; --line: #D5DBE3;
+  --ink: #0F1A26; --ink-muted: #52606E;
+  --chrome: #0B1B2B; --on-chrome: #F2F5F9; --chrome-muted: #A9B8C8; --chrome-line: #24374A;
+  --brand: #1648A8; --brand-strong: #0F3682; --brand-tint: #E1EAF8; --on-brand: #FFFFFF;
+  --ok: #17663A; --ok-tint: #DFF1E6; --wait: #7A4B00; --wait-tint: #FCF0D2;
+  --restart: #5A3EA6; --restart-tint: #EBE5F8; --fail: #A32620; --fail-tint: #FBE4E1;
   --sans: "IBM Plex Sans Thai", "Leelawadee UI", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
   --mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
 }
@@ -33,7 +33,7 @@ code { background: var(--surface-sunken); padding: 1px 6px; border-radius: 4px; 
 .side nav { display: flex; flex-direction: column; gap: 2px; }
 .side nav a { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; color: var(--chrome-muted); text-decoration: none; border-radius: 6px; border-left: 3px solid transparent; }
 .side nav a:hover { color: var(--on-chrome); background: var(--chrome-line); }
-.side nav a .n { font-family: var(--mono); font-size: 12px; color: #4AD4C4; width: 18px; }
+.side nav a .n { font-family: var(--mono); font-size: 12px; color: #7FB0F5; width: 18px; }
 .side .meta { padding: 16px 12px 0; border-top: 1px solid var(--chrome-line); font-size: 13px; line-height: 20px; color: var(--chrome-muted); }
 .side .meta b { display: block; font-size: 12px; line-height: 18px; color: var(--chrome-muted); font-weight: 600; margin-top: 8px; }
 .side .meta span { color: var(--on-chrome); }
@@ -160,7 +160,7 @@ footer { padding: 24px 32px 40px; font-size: 13px; line-height: 20px; color: var
       <b>รหัสเอกสาร</b><span class="mono">RH-DES-012</span>
       <b>รุ่น</b><span>0.1 (24 พ.ย. 2026)</span>
       <b>สถานะ</b><span>ร่าง ยังไม่ผ่านการทบทวน</span>
-      <b>แหล่งอ้างอิง</b><span>docs/ ใน repo iot_release_hub</span>
+      <b>แหล่งอ้างอิง</b><span>docs/ ใน repo iot-release-hub</span>
     </div>
   </div>
 </aside>
@@ -179,7 +179,7 @@ footer { padding: 24px 32px 40px; font-size: 13px; line-height: 20px; color: var
   <p class="lead">งานที่พัฒนาบน CiRA CORE ถูกติดตั้งแบบ on-premise ทีละจุดและแก้ไขได้ที่หน้างาน จึงไม่มีใครตอบได้ว่าแต่ละจุดใช้รุ่นไหน IoT Release Hub ทำให้ทุกอย่างที่รันที่หน้างานมาจาก release ที่ผ่านการทดสอบและอนุมัติ ตามรอยได้ และย้อนกลับได้ โดยไม่เพิ่มช่องทางเชื่อมต่อเข้าเครือข่ายการผลิต</p>
 
   <div class="principles">
-    <div><span class="k">หลักการ 1</span><b>Pipeline ประกาศรุ่น</b><span>การอนุมัติอยู่ที่เดียวใน Azure DevOps ผลของการอนุมัติคือไฟล์ประกาศรุ่น ไม่ใช่การติดตั้ง</span></div>
+    <div><span class="k">หลักการ 1</span><b>Pipeline ประกาศรุ่น</b><span>การอนุมัติอยู่ที่เดียวใน GitHub Actions ผลของการอนุมัติคือไฟล์ประกาศรุ่น ไม่ใช่การติดตั้ง</span></div>
     <div><span class="k">หลักการ 2</span><b>เครื่องหน้างานดึงเอง</b><span>ไม่มี agent และไม่มีการเชื่อมต่อขาเข้า เครื่องหน้างานอ่านที่เก็บรุ่นอย่างเดียว</span></div>
     <div><span class="k">หลักการ 3</span><b>คนกด สคริปต์ทำ</b><span>คนหน้างานเลือกเวลา ส่วนขั้นตอนทั้งหมด รวมการย้อนกลับเมื่อล้มเหลว เป็นของระบบ</span></div>
   </div>
@@ -232,20 +232,20 @@ footer { padding: 24px 32px 40px; font-size: 13px; line-height: 20px; color: var
   <div class="sec-head"><span class="label">3 · Application architecture</span><h2>ส่วนประกอบและการเชื่อมต่อ</h2></div>
   <p class="muted">ส่วนประกอบเชื่อมกันด้วยไฟล์ในที่เก็บรุ่น ไม่มีส่วนใดเรียกเข้าไปในเครื่องหน้างาน</p>
 
-  <div class="arch" role="img" aria-label="แผนภาพสถาปัตยกรรม: ทีมพัฒนาส่งงานเข้า Azure DevOps ซึ่งเขียน bundle และไฟล์ประกาศรุ่นลงที่เก็บรุ่นภายในองค์กร เครื่องหน้างานอ่านที่เก็บรุ่นและเขียนรายงานกลับ ไม่มีการเชื่อมต่อขาเข้าสู่เครื่องหน้างาน">
+  <div class="arch" role="img" aria-label="แผนภาพสถาปัตยกรรม: ทีมพัฒนาส่งงานเข้า Git Repository บน GitHub ซึ่งเขียน bundle และไฟล์ประกาศรุ่นลงที่เก็บรุ่นภายในองค์กร เครื่องหน้างานอ่านที่เก็บรุ่นและเขียนรายงานกลับ ไม่มีการเชื่อมต่อขาเข้าสู่เครื่องหน้างาน">
     <div class="zones">
       <div class="zone">
         <div class="label"><span>ทีมพัฒนา</span></div>
         <div class="node"><b>เครื่อง dev</b><span>CiRA CORE สำหรับสร้าง flow และเทรน model</span></div>
         <div class="node"><b>Application repo</b><span>flow, โค้ด Python, ทะเบียน model และ dataset, ค่าของจุดติดตั้ง</span></div>
         <div class="node"><b>เครื่องมือ <span class="mono" style="color:inherit">rhub</span></b><span>ตรวจ flow สร้าง bundle ลงทะเบียน model และ dataset</span></div>
-        <div class="out">เปิด PR เข้า Repos <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+        <div class="out">เปิด PR เข้า Git Repo <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
       </div>
       <div class="zone devops">
-        <div class="label"><span>Azure DevOps</span><span class="badge info">การอนุมัติอยู่ที่นี่ที่เดียว</span></div>
-        <div class="node"><b>Repos</b><span>แหล่งความจริงเดียว เปลี่ยนผ่าน PR</span></div>
-        <div class="node key"><b>Pipeline</b><span>CI → Build และทดสอบ model → ประกาศ staging → อนุมัติ → pilot → อนุมัติ → production</span></div>
-        <div class="node"><b>เครื่อง build</b><span>Windows ที่มี CiRA CORE เครื่องเดียวที่มี agent อยู่กับทีมพัฒนา</span></div>
+        <div class="label"><span>Git / GitHub</span><span class="badge info">การอนุมัติอยู่ที่นี่ที่เดียว</span></div>
+        <div class="node"><b>Git Repositories</b><span>แหล่งความจริงเดียว เปลี่ยนผ่าน PR</span></div>
+        <div class="node key"><b>GitHub Actions Pipeline</b><span>CI → Build และทดสอบ model → ประกาศ staging → อนุมัติ → pilot → อนุมัติ → production</span></div>
+        <div class="node"><b>เครื่อง build</b><span>Windows ที่มี CiRA CORE เครื่องเดียวที่มี self-hosted runner อยู่กับทีมพัฒนา</span></div>
         <div class="out">เขียน bundle และไฟล์ประกาศรุ่น <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
       </div>
       <div class="zone">
@@ -313,7 +313,7 @@ footer { padding: 24px 32px 40px; font-size: 13px; line-height: 20px; color: var
   <div class="sec-head"><span class="label">5 · Technology architecture</span><h2>เทคโนโลยีและการ deploy</h2></div>
   <div class="tablewrap"><table>
     <tr><th>ส่วน</th><th>เทคโนโลยี</th><th>รันที่</th><th>เหตุผล</th></tr>
-    <tr><td>Source control และ pipeline</td><td>Azure DevOps (ช่วงพัฒนาใช้ GitHub)</td><td>บริการขององค์กร</td><td>ทีมพัฒนาใช้อยู่แล้ว</td></tr>
+    <tr><td>Source control และ pipeline</td><td>Git และ GitHub (Repositories, Pull Requests, GitHub Actions)</td><td>บริการ Git ขององค์กร</td><td>ทีมพัฒนาใช้ Git และ Pull Request เป็นมาตรฐานเดียว</td></tr>
     <tr><td>เครื่องมือ <code>rhub</code></td><td>Python 3.10</td><td>เครื่อง dev และเครื่อง build</td><td>ภาษาเดียวกับโค้ดในกล่อง Python+</td></tr>
     <tr><td>Release Store</td><td>โฟลเดอร์แชร์แบบ SMB และสิทธิ์ของ NTFS</td><td>file server ภายใน</td><td>ไม่ต้องมีเซิร์ฟเวอร์ใหม่ เครื่องหน้างานไม่ต้องออกอินเทอร์เน็ต</td></tr>
     <tr><td>Updater</td><td>Python standard library และหน้าเว็บในเครื่องที่เปิดใน Microsoft Edge</td><td>เครื่องหน้างาน เฉพาะตอนเปิด</td><td>ไม่ต้องติดตั้งอะไรเพิ่ม ฟังเฉพาะที่ loopback</td></tr>
@@ -375,9 +375,9 @@ footer { padding: 24px 32px 40px; font-size: 13px; line-height: 20px; color: var
   <div class="sec-head"><span class="label">8 · การตัดสินใจเชิงสถาปัตยกรรม</span><h2>เลือกอะไร และไม่เลือกอะไร</h2></div>
   <div class="tablewrap"><table>
     <tr><th>ADR</th><th>การตัดสินใจ</th><th>ทางที่ไม่เลือก</th><th>สถานะ</th></tr>
-    <tr><td class="mono">0001</td><td>เครื่องหน้างานดึงเอง ไม่มี agent</td><td>agent ของ Azure บนเครื่องหน้างาน, ยิงจากเครื่องกลาง</td><td><span class="badge ok">ยืนยันแล้ว</span></td></tr>
+    <tr><td class="mono">0001</td><td>เครื่องหน้างานดึงเอง ไม่มี agent</td><td>runner หรือ agent บนเครื่องหน้างาน, ยิงจากเครื่องกลาง</td><td><span class="badge ok">ยืนยันแล้ว</span></td></tr>
     <tr><td class="mono">0002</td><td>คนกดอัปเดต ไม่ auto deploy</td><td>สคริปต์ตามเวลาที่ติดตั้งเอง, แจ้งเตือนแล้วติดตั้งเองถ้าไม่มีใครตอบ</td><td><span class="badge ok">ยืนยันแล้ว</span></td></tr>
-    <tr><td class="mono">0003</td><td>Release Store เป็นโฟลเดอร์แชร์ภายใน</td><td>Azure Artifacts หรือ Blob โดยตรงจากเครื่องหน้างาน, เว็บเซิร์ฟเวอร์ภายใน</td><td><span class="badge wait">เสนอ</span></td></tr>
+    <tr><td class="mono">0003</td><td>Release Store เป็นโฟลเดอร์แชร์ภายใน</td><td>GitHub Releases หรือ Cloud Storage โดยตรงจากเครื่องหน้างาน, เว็บเซิร์ฟเวอร์ภายใน</td><td><span class="badge wait">เสนอ</span></td></tr>
     <tr><td class="mono">0004</td><td>การอนุมัติอยู่ใน pipeline Hub ดูอย่างเดียว</td><td>ปุ่มอนุมัติใน Hub</td><td><span class="badge ok">ยืนยันแล้ว</span></td></tr>
     <tr><td class="mono">0005</td><td>Updater เป็นหน้าเว็บในเครื่อง</td><td>tkinter, Electron หรือโปรแกรม native</td><td><span class="badge wait">เสนอ</span></td></tr>
     <tr><td class="mono">0006</td><td>ตรวจสุขภาพด้วยไฟล์ heartbeat</td><td>เรียก ROS service ซึ่งชื่อสุ่มทุกครั้ง, เรียก API Server ของผู้ผลิต</td><td><span class="badge wait">เสนอ</span></td></tr>
@@ -428,7 +428,7 @@ footer { padding: 24px 32px 40px; font-size: 13px; line-height: 20px; color: var
     <tr><td>ต่ออายุ license ของเครื่อง dev</td><td>ก่อน 27 ธ.ค. 2026</td><td>ทันที</td></tr>
     <tr><td>ที่ตั้งของ Release Store</td><td>โฟลเดอร์แชร์ภายในที่ทุกจุดอ่านได้ พร้อมบัญชีสามแบบ</td><td>งานสร้าง bundle และที่เก็บรุ่น</td></tr>
     <tr><td>แยก platform กับ application</td><td>แยกเป็นคนละ repo</td><td>งานสร้าง bundle และที่เก็บรุ่น</td></tr>
-    <tr><td>Azure DevOps organization และ project</td><td>[องค์กรระบุ]</td><td>งาน pipeline</td></tr>
+    <tr><td>GitHub organization และชื่อ repository</td><td>[องค์กรระบุ]</td><td>งาน pipeline</td></tr>
     <tr><td>ผู้อนุมัติรุ่นของ pilot และ production</td><td>[ชื่อ]</td><td>งาน pipeline</td></tr>
     <tr><td>เครื่อง Windows ที่สองสำหรับจุดนำร่อง</td><td>ติดตั้ง CiRA CORE build เดียวกัน</td><td>การทดสอบสองเครื่อง</td></tr>
     <tr><td>ที่ตั้งของ dataset store และ Dataset steward</td><td>[องค์กรระบุ]</td><td>ระยะที่ 2</td></tr>
@@ -438,7 +438,7 @@ footer { padding: 24px 32px 40px; font-size: 13px; line-height: 20px; color: var
 </div>
 <footer>
   IoT Release Hub · Enterprise Architecture · RH-DES-012 รุ่น 0.1 (24 พ.ย. 2026) · สถานะร่าง<br>
-  สรุปจากเอกสารใน <span class="mono">docs/</span> ของ repo <span class="mono">iot_release_hub</span> ร่างโดย Claude จากผล POC และการตัดสินใจของเจ้าของโครงการ ยังไม่ผ่านการทบทวนโดยบุคคล รายละเอียดอยู่ที่ <span class="mono">docs/03-design/architecture.md</span>
+  สรุปจากเอกสารใน <span class="mono">docs/</span> ของ repo <span class="mono">iot-release-hub</span> จากผล POC และการตัดสินใจของเจ้าของโครงการ รายละเอียดอยู่ที่ <span class="mono">docs/03-design/architecture.md</span>
 </footer>
 </div>
 </div>

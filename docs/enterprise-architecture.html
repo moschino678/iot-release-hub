@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IoT Release Hub: Enterprise Architecture</title>
+<style>
+:root {
+  --ground: #F3F5F8; --surface: #FFFFFF; --surface-sunken: #E8ECF1; --line: #D5DBE3;
+  --ink: #0F1A26; --ink-muted: #52606E;
+  --chrome: #0B1B2B; --on-chrome: #F2F5F9; --chrome-muted: #A9B8C8; --chrome-line: #24374A;
+  --brand: #1648A8; --brand-strong: #0F3682; --brand-tint: #E1EAF8; --on-brand: #FFFFFF;
+  --ok: #17663A; --ok-tint: #DFF1E6; --wait: #7A4B00; --wait-tint: #FCF0D2;
+  --restart: #5A3EA6; --restart-tint: #EBE5F8; --fail: #A32620; --fail-tint: #FBE4E1;
+  --sans: "IBM Plex Sans Thai", "Leelawadee UI", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", Consolas, "Courier New", monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; scroll-padding-top: 16px; }
+body { margin: 0; font: 400 15px/24px var(--sans); color: var(--ink); background: var(--ground); }
+a { color: var(--brand); }
+a:hover { color: var(--brand-strong); }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+code, .mono { font-family: var(--mono); font-size: 14px; font-weight: 500; }
+code { background: var(--surface-sunken); padding: 1px 6px; border-radius: 4px; }
+
+.shell { display: flex; flex-wrap: wrap; min-height: 100vh; }
+.side { flex: 1 1 240px; max-width: 100%; background: var(--chrome); color: var(--on-chrome); padding: 20px 16px; }
+.side-inner { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 20px; }
+.brandmark { padding: 0 12px 16px; border-bottom: 1px solid var(--chrome-line); }
+.brandmark b { display: block; font-size: 16px; line-height: 26px; font-weight: 600; }
+.brandmark span { font-size: 12px; line-height: 18px; font-weight: 600; color: var(--chrome-muted); }
+.side nav { display: flex; flex-direction: column; gap: 2px; }
+.side nav a { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px; color: var(--chrome-muted); text-decoration: none; border-radius: 6px; border-left: 3px solid transparent; }
+.side nav a:hover { color: var(--on-chrome); background: var(--chrome-line); }
+.side nav a .n { font-family: var(--mono); font-size: 12px; color: #7FB0F5; width: 18px; }
+.side .meta { padding: 16px 12px 0; border-top: 1px solid var(--chrome-line); font-size: 13px; line-height: 20px; color: var(--chrome-muted); }
+.side .meta b { display: block; font-size: 12px; line-height: 18px; color: var(--chrome-muted); font-weight: 600; margin-top: 8px; }
+.side .meta span { color: var(--on-chrome); }
+
+.main { flex: 999 1 640px; min-width: 0; }
+.topbar { min-height: 56px; padding: 8px 32px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; background: var(--surface); border-bottom: 1px solid var(--line); font-size: 13px; line-height: 20px; color: var(--ink-muted); }
+.topbar b { color: var(--ink); font-weight: 600; }
+.content { max-width: 1280px; padding: 32px; display: flex; flex-direction: column; gap: 48px; }
+
+h1 { margin: 0; font-size: 32px; line-height: 42px; font-weight: 600; }
+h2 { margin: 0; font-size: 24px; line-height: 34px; font-weight: 600; }
+h3 { margin: 0; font-size: 16px; line-height: 26px; font-weight: 600; }
+p { margin: 0; }
+.lead { font-size: 17px; line-height: 28px; max-width: 78ch; }
+.muted { color: var(--ink-muted); }
+.small { font-size: 13px; line-height: 20px; color: var(--ink-muted); }
+.label { font-size: 12px; line-height: 18px; font-weight: 600; color: var(--ink-muted); }
+section { display: flex; flex-direction: column; gap: 20px; }
+.sec-head { display: flex; flex-direction: column; gap: 4px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.sec-head .label { color: var(--brand); }
+
+.badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; line-height: 18px; font-weight: 600; padding: 3px 8px; border-radius: 4px; white-space: nowrap; background: var(--surface-sunken); color: var(--ink); }
+.badge.ok { background: var(--ok-tint); color: var(--ok); }
+.badge.wait { background: var(--wait-tint); color: var(--wait); }
+.badge.info { background: var(--brand-tint); color: var(--brand); }
+.badge.fail { background: var(--fail-tint); color: var(--fail); }
+
+.grid { display: flex; flex-wrap: wrap; gap: 16px; }
+.grid > * { flex: 1 1 220px; min-width: 0; }
+.grid.wide > * { flex-basis: 320px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px; display: flex; flex-direction: column; gap: 6px; }
+.card .num { font: 600 24px/34px var(--sans); }
+.card.brand { background: var(--brand-tint); border-color: var(--brand); }
+.card.dark { background: var(--chrome); border-color: var(--chrome); color: var(--on-chrome); }
+.card.dark .label { color: var(--chrome-muted); }
+.card ul { margin: 0; padding-left: 18px; }
+.card li { margin: 2px 0; }
+
+.principles { display: flex; flex-wrap: wrap; gap: 0; background: var(--chrome); color: var(--on-chrome); border-radius: 10px; overflow: hidden; }
+.principles > div { flex: 1 1 240px; padding: 24px; border-left: 1px solid var(--chrome-line); display: flex; flex-direction: column; gap: 6px; }
+.principles > div:first-child { border-left: 0; }
+.principles b { font-size: 20px; line-height: 30px; font-weight: 600; }
+.principles span { color: var(--chrome-muted); font-size: 14px; line-height: 22px; }
+.principles .k { font-family: var(--mono); font-size: 12px; color: #7FB0F5; }
+
+.tablewrap { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; min-width: 640px; }
+th { text-align: left; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--ink-muted); background: var(--surface-sunken); padding: 10px 16px; white-space: nowrap; }
+td { padding: 10px 16px; border-top: 1px solid var(--line); vertical-align: top; }
+td:first-child { font-weight: 600; }
+
+.stream { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.stream .step { flex: 1 1 150px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; position: relative; }
+.stream .step .k { font-family: var(--mono); font-size: 12px; font-weight: 500; color: var(--brand); }
+.stream .step.gate { border-color: var(--brand); background: var(--brand-tint); }
+.stream .step.site { border-color: var(--ok); background: var(--ok-tint); }
+
+.arch { display: flex; flex-direction: column; gap: 0; }
+.zones { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
+.zone { flex: 1 1 260px; min-width: 0; border: 1px dashed var(--ink-muted); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; background: var(--surface); }
+.zone > .label { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.zone.devops { border-color: var(--brand); }
+.zone.sitezone { border-color: var(--ok); }
+.node { border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; background: var(--ground); display: flex; flex-direction: column; gap: 2px; }
+.node b { font-weight: 600; }
+.node span { font-size: 13px; line-height: 20px; color: var(--ink-muted); }
+.node.key { background: var(--brand-tint); border-color: var(--brand); }
+.node.dark { background: var(--chrome); border-color: var(--chrome); color: var(--on-chrome); }
+.node.dark span { color: var(--chrome-muted); }
+.zone .out { margin-top: auto; display: flex; align-items: center; justify-content: flex-end; gap: 6px; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--brand); }
+.arrowcol { flex: 0 0 40px; display: flex; align-items: center; justify-content: center; color: var(--ink-muted); }
+.band { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; padding: 14px 0; }
+.flow { display: flex; align-items: center; gap: 8px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; font-size: 13px; line-height: 20px; }
+.flow svg { flex: none; }
+.flow.no { border-color: var(--fail); background: var(--fail-tint); color: var(--ink); }
+.sites { display: flex; flex-wrap: wrap; gap: 12px; }
+.sites .site { flex: 1 1 220px; min-width: 0; border: 1px solid var(--line); border-radius: 6px; padding: 12px; background: var(--ground); display: flex; flex-direction: column; gap: 8px; }
+.sites .site .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+
+.chain { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.chain .link { flex: 1 1 140px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px; display: flex; flex-direction: column; gap: 2px; }
+.chain .link.new { border-color: var(--restart); background: var(--restart-tint); }
+.chain .link .k { font-size: 12px; line-height: 18px; font-weight: 600; color: var(--ink-muted); }
+
+.road { display: flex; flex-wrap: wrap; gap: 16px; }
+.road .phase { flex: 1 1 280px; background: var(--surface); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; }
+.road .phase header { padding: 12px 16px; background: var(--chrome); color: var(--on-chrome); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.road .phase header span { font-family: var(--mono); font-size: 12px; color: #7FB0F5; }
+.road .phase .body { padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; }
+.road .phase ul { margin: 0; padding-left: 18px; }
+
+.note { display: flex; gap: 12px; align-items: flex-start; background: var(--wait-tint); border: 1px solid var(--wait); border-radius: 6px; padding: 12px 16px; }
+.note svg { flex: none; margin-top: 2px; }
+footer { padding: 24px 32px 40px; font-size: 13px; line-height: 20px; color: var(--ink-muted); border-top: 1px solid var(--line); max-width: 1280px; }
+
+@media print {
+  .side, .topbar { display: none; }
+  body { background: #fff; }
+  .content { padding: 0; gap: 28px; }
+  section { break-inside: avoid-page; }
+  .principles, .card.dark, .node.dark, .road .phase header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+<aside class="side">
+  <div class="side-inner">
+    <div class="brandmark"><b>IoT Release Hub</b><span>Enterprise Architecture</span></div>
+    <nav aria-label="สารบัญ">
+      <a href="#summary"><span class="n">1</span>ภาพรวม</a>
+      <a href="#business"><span class="n">2</span>Business architecture</a>
+      <a href="#application"><span class="n">3</span>Application architecture</a>
+      <a href="#data"><span class="n">4</span>Data architecture</a>
+      <a href="#technology"><span class="n">5</span>Technology architecture</a>
+      <a href="#security"><span class="n">6</span>Security</a>
+      <a href="#governance"><span class="n">7</span>AI governance</a>
+      <a href="#decisions"><span class="n">8</span>การตัดสินใจ</a>
+      <a href="#roadmap"><span class="n">9</span>Roadmap</a>
+      <a href="#risks"><span class="n">10</span>ความเสี่ยงและสิ่งที่ต้องตัดสินใจ</a>
+    </nav>
+    <div class="meta">
+      <b>รหัสเอกสาร</b><span class="mono">RH-DES-012</span>
+      <b>รุ่น</b><span>0.1 (24 พ.ย. 2026)</span>
+      <b>สถานะ</b><span>ร่าง ยังไม่ผ่านการทบทวน</span>
+      <b>แหล่งอ้างอิง</b><span>docs/ ใน repo iot-release-hub</span>
+    </div>
+  </div>
+</aside>
+
+<div class="main">
+<div class="topbar">
+  <div>IoT Release Hub / <b>Enterprise Architecture</b></div>
+  <div><span class="badge wait">ร่าง 0.1</span></div>
+</div>
+
+<div class="content">
+
+<section id="summary">
+  <div class="sec-head"><span class="label">1 · ภาพรวม</span>
+    <h1>ควบคุมเวอร์ชันและปล่อยงาน AI/IoT บน CiRA CORE ไปทุกจุดติดตั้ง</h1></div>
+  <p class="lead">งานที่พัฒนาบน CiRA CORE ถูกติดตั้งแบบ on-premise ทีละจุดและแก้ไขได้ที่หน้างาน จึงไม่มีใครตอบได้ว่าแต่ละจุดใช้รุ่นไหน IoT Release Hub ทำให้ทุกอย่างที่รันที่หน้างานมาจาก release ที่ผ่านการทดสอบและอนุมัติ ตามรอยได้ และย้อนกลับได้ โดยไม่เพิ่มช่องทางเชื่อมต่อเข้าเครือข่ายการผลิต</p>
+
+  <div class="principles">
+    <div><span class="k">หลักการ 1</span><b>Pipeline ประกาศรุ่น</b><span>การอนุมัติอยู่ที่เดียวใน GitHub Actions ผลของการอนุมัติคือไฟล์ประกาศรุ่น ไม่ใช่การติดตั้ง</span></div>
+    <div><span class="k">หลักการ 2</span><b>เครื่องหน้างานดึงเอง</b><span>ไม่มี agent และไม่มีการเชื่อมต่อขาเข้า เครื่องหน้างานอ่านที่เก็บรุ่นอย่างเดียว</span></div>
+    <div><span class="k">หลักการ 3</span><b>คนกด สคริปต์ทำ</b><span>คนหน้างานเลือกเวลา ส่วนขั้นตอนทั้งหมด รวมการย้อนกลับเมื่อล้มเหลว เป็นของระบบ</span></div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><span class="label">G1</span><h3>ของที่รันมาจาก release ที่อนุมัติเท่านั้น</h3><span class="small">ทุกจุดรายงานรุ่นที่มีอยู่ในที่เก็บรุ่น</span></div>
+    <div class="card"><span class="label">G2</span><h3>รู้ว่าจุดไหนใช้รุ่นไหน</h3><span class="small">ตอบได้ใน 1 นาทีจากหน้าจอเดียว</span></div>
+    <div class="card"><span class="label">G3</span><h3>อัปเดตด้วยการกดครั้งเดียว</h3><span class="small">ไม่เกิน 10 นาทีต่อจุด ไม่ต้องใช้ developer</span></div>
+    <div class="card"><span class="label">G4</span><h3>ย้อนกลับได้</h3><span class="small">ไม่เกิน 5 นาทีต่อจุด</span></div>
+    <div class="card"><span class="label">G5</span><h3>model ที่แย่ลงไม่ถูกปล่อย</h3><span class="small">ทุก release ผ่านชุดภาพมาตรฐานก่อน</span></div>
+    <div class="card"><span class="label">G6</span><h3>model ตามรอยถึง dataset ได้</h3><span class="small">ทุก model ที่อนุมัติมี model card</span></div>
+  </div>
+  <p class="small">ตัวเลขเวลาของ G3 และ G4 เป็นค่าที่เสนอ ยังไม่ได้วัดจริง จะยืนยันเมื่อทดสอบสองเครื่อง (milestone M3)</p>
+</section>
+
+<section id="business">
+  <div class="sec-head"><span class="label">2 · Business architecture</span><h2>ใครทำอะไร ในลำดับใด</h2></div>
+
+  <h3>สายคุณค่าของการออกรุ่น</h3>
+  <div class="stream">
+    <div class="step"><span class="k">1 พัฒนา</span><b>Developer, Model trainer</b><span class="small">แก้ flow โค้ด และ model แล้วเปิด PR</span></div>
+    <div class="step"><span class="k">2 ทบทวน</span><b>ผู้ review</b><span class="small">ตรวจ flow โค้ด และ model card</span></div>
+    <div class="step"><span class="k">3 ทดสอบและสร้าง</span><b>Pipeline</b><span class="small">ชุดภาพมาตรฐานผ่าน CiRA CORE แล้วสร้าง bundle</span></div>
+    <div class="step gate"><span class="k">4 อนุมัติ</span><b>Release approver</b><span class="small">อนุมัติทีละกลุ่ม: pilot แล้ว production</span></div>
+    <div class="step site"><span class="k">5 อัปเดต</span><b>Site operator</b><span class="small">กดปุ่มที่เครื่องหน้างานในเวลาที่เลือก</span></div>
+    <div class="step"><span class="k">6 ติดตาม</span><b>Site owner, Supervisor</b><span class="small">ดูว่าทุกจุดตรงรุ่น</span></div>
+  </div>
+
+  <h3>ความสามารถทางธุรกิจที่ระบบให้</h3>
+  <div class="grid wide">
+    <div class="card"><h3>ควบคุมการเปลี่ยนแปลง</h3><ul><li>ทุกการเปลี่ยนผ่าน PR ที่มีผู้ review</li><li>แยกหน้าที่: ผู้เปิดไม่ใช่ผู้อนุมัติ</li><li>ประวัติการอนุมัติอยู่ใน pipeline</li></ul></div>
+    <div class="card"><h3>ปล่อยงานแบบควบคุมได้</h3><ul><li>ลำดับ staging, pilot, production</li><li>ย้อนรุ่นรายจุดและทั้งกลุ่ม</li><li>อัปเดตจากสื่อบันทึกเมื่อเครือข่ายเข้าไม่ถึง</li></ul></div>
+    <div class="card"><h3>มองเห็นทั้งหมด</h3><ul><li>สถานะของทุกจุด 5 แบบ</li><li>ประวัติการติดตั้งรายจุด</li><li>จุดที่ค้างรุ่นหรือไม่รายงาน</li></ul></div>
+    <div class="card"><h3>กำกับดูแล AI</h3><ul><li>dataset เป็นเวอร์ชันที่แก้ไม่ได้</li><li>model card ต่อ model version</li><li>ผู้อนุมัติ model ไม่ใช่ผู้เทรน</li></ul></div>
+  </div>
+
+  <h3>บทบาท</h3>
+  <div class="tablewrap"><table>
+    <tr><th>บทบาท</th><th>รับผิดชอบ</th><th>ใช้ส่วนใด</th></tr>
+    <tr><td>Developer</td><td>พัฒนา flow และโค้ด ออก release</td><td>git, pipeline, เครื่องมือ <code>rhub</code></td></tr>
+    <tr><td>Model trainer, Dataset steward</td><td>เทรนจาก dataset ที่ลงทะเบียน เขียน model card ดูแลที่มาของภาพ</td><td>DeepTrain, เครื่องมือ model และ dataset</td></tr>
+    <tr><td>Release approver, Model approver</td><td>อนุมัติรุ่นให้แต่ละกลุ่ม และอนุมัติ model</td><td>pipeline และ PR</td></tr>
+    <tr><td>Site operator</td><td>กดอัปเดตและย้อนกลับที่เครื่องหน้างาน</td><td>Updater</td></tr>
+    <tr><td>Site owner, Supervisor</td><td>ดูแลให้จุดของตนอัปเดตตามกำหนด ดูภาพรวม</td><td>Hub</td></tr>
+    <tr><td>Platform maintainer</td><td>ดูแล pipeline ที่เก็บรุ่น และ Hub</td><td>ทั้งหมด</td></tr>
+  </table></div>
+</section>
+
+<section id="application">
+  <div class="sec-head"><span class="label">3 · Application architecture</span><h2>ส่วนประกอบและการเชื่อมต่อ</h2></div>
+  <p class="muted">ส่วนประกอบเชื่อมกันด้วยไฟล์ในที่เก็บรุ่น ไม่มีส่วนใดเรียกเข้าไปในเครื่องหน้างาน</p>
+
+  <div class="arch" role="img" aria-label="แผนภาพสถาปัตยกรรม: ทีมพัฒนาส่งงานเข้า Git Repository บน GitHub ซึ่งเขียน bundle และไฟล์ประกาศรุ่นลงที่เก็บรุ่นภายในองค์กร เครื่องหน้างานอ่านที่เก็บรุ่นและเขียนรายงานกลับ ไม่มีการเชื่อมต่อขาเข้าสู่เครื่องหน้างาน">
+    <div class="zones">
+      <div class="zone">
+        <div class="label"><span>ทีมพัฒนา</span></div>
+        <div class="node"><b>เครื่อง dev</b><span>CiRA CORE สำหรับสร้าง flow และเทรน model</span></div>
+        <div class="node"><b>Application repo</b><span>flow, โค้ด Python, ทะเบียน model และ dataset, ค่าของจุดติดตั้ง</span></div>
+        <div class="node"><b>เครื่องมือ <span class="mono" style="color:inherit">rhub</span></b><span>ตรวจ flow สร้าง bundle ลงทะเบียน model และ dataset</span></div>
+        <div class="out">เปิด PR เข้า Git Repo <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+      </div>
+      <div class="zone devops">
+        <div class="label"><span>Git / GitHub</span><span class="badge info">การอนุมัติอยู่ที่นี่ที่เดียว</span></div>
+        <div class="node"><b>Git Repositories</b><span>แหล่งความจริงเดียว เปลี่ยนผ่าน PR</span></div>
+        <div class="node key"><b>GitHub Actions Pipeline</b><span>CI → Build และทดสอบ model → ประกาศ staging → อนุมัติ → pilot → อนุมัติ → production</span></div>
+        <div class="node"><b>เครื่อง build</b><span>Windows ที่มี CiRA CORE เครื่องเดียวที่มี self-hosted runner อยู่กับทีมพัฒนา</span></div>
+        <div class="out">เขียน bundle และไฟล์ประกาศรุ่น <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></div>
+      </div>
+      <div class="zone">
+        <div class="label"><span>บริการภายในองค์กร</span></div>
+        <div class="node key"><b>Release Store</b><span>โฟลเดอร์แชร์: bundle, ไฟล์ประกาศรุ่นของแต่ละกลุ่ม, รายงานจากจุดติดตั้ง</span></div>
+        <div class="node"><b>Model store และ Dataset store</b><span>เขียนครั้งเดียว อ้างด้วย sha256</span></div>
+        <div class="node dark"><b>Hub</b><span>ดูอย่างเดียว รวมรายงานและทะเบียน สร้างใหม่ได้จากที่เก็บรุ่น</span></div>
+      </div>
+    </div>
+
+    <div class="band">
+      <div class="flow"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1648A8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg><span>เครื่องหน้างาน<b>อ่าน</b>รุ่นที่ประกาศและ bundle</span></div>
+      <div class="flow"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#17663A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg><span>เครื่องหน้างาน<b>สร้างไฟล์รายงาน</b> แก้และลบไม่ได้</span></div>
+      <div class="flow no"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#A32620" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M6 6l12 12"/></svg><span><b>ไม่มี</b>การเชื่อมต่อจาก pipeline หรือ Hub เข้าเครื่องหน้างาน</span></div>
+    </div>
+
+    <div class="zone sitezone">
+      <div class="label"><span>จุดติดตั้ง · เครือข่ายการผลิต · Windows ที่มีผู้ใช้ sign in ค้างไว้</span><span class="badge ok">ทำงานต่อได้แม้ส่วนกลางล่ม</span></div>
+      <div class="sites">
+        <div class="site"><div class="head"><b>กลุ่ม staging</b><span class="badge">เครื่อง dev</span></div>
+          <div class="node"><b>Updater</b><span>ทำงานเฉพาะตอนมีคนเปิด</span></div>
+          <div class="node"><b>CiRA CORE และ flow</b><span>เปิดเองหลัง sign in เขียน heartbeat</span></div></div>
+        <div class="site"><div class="head"><b>กลุ่ม pilot</b><span class="badge">จุดนำร่อง</span></div>
+          <div class="node"><b>Updater</b><span>ติดตั้งได้เฉพาะรุ่นที่ประกาศ</span></div>
+          <div class="node"><b>CiRA CORE และ flow</b><span>เก็บรุ่นย้อนหลัง 3 รุ่น</span></div></div>
+        <div class="site"><div class="head"><b>กลุ่ม production</b><span class="badge">จุดที่เหลือ</span></div>
+          <div class="node"><b>Updater</b><span>ล้มเหลวแล้วกลับรุ่นเดิมเอง</span></div>
+          <div class="node"><b>CiRA CORE และ flow</b><span>ทุกจุดได้ของเดียวกัน</span></div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tablewrap"><table>
+    <tr><th>ส่วนประกอบ</th><th>หน้าที่</th><th>จงใจไม่ทำ</th><th>ระยะ</th></tr>
+    <tr><td>เครื่องมือ <code>rhub</code></td><td>ตรวจ flow สร้าง bundle ที่มี sha256 ของทุกไฟล์ ประกาศรุ่น ลงทะเบียน model และ dataset</td><td>ไม่ติดต่อเครื่องหน้างาน</td><td>1</td></tr>
+    <tr><td>Pipeline</td><td>ตรวจ ทดสอบ model สร้าง อนุมัติ ประกาศ และย้อนรุ่นของกลุ่ม</td><td>ไม่ติดตั้ง</td><td>1</td></tr>
+    <tr><td>Release Store</td><td>ตัวกลางเดียวระหว่าง pipeline กับหน้างาน</td><td>ไม่มีตรรกะ เป็นที่เก็บไฟล์</td><td>1</td></tr>
+    <tr><td>Updater</td><td>แสดงรุ่น ติดตั้งรุ่นที่ประกาศ ตรวจว่ารันรุ่นใหม่จริง ย้อนกลับ เขียนรายงาน</td><td>ไม่รันค้าง ไม่ให้เลือกรุ่นเอง</td><td>1</td></tr>
+    <tr><td>Site runtime</td><td>เปิด roscore และ CiRA CORE เองหลัง sign in เขียน heartbeat</td><td>ไม่ให้แก้ flow ที่หน้างาน</td><td>1</td></tr>
+    <tr><td>Hub</td><td>ภาพรวมรุ่นของทุกจุด ประวัติ ทะเบียน model และ dataset</td><td>ไม่อนุมัติ ไม่สั่งอัปเดต ไม่รับ request จากหน้างาน</td><td>1 เป็นรายงานหน้าเดียว, 2 เป็นบริการ</td></tr>
+  </table></div>
+</section>
+
+<section id="data">
+  <div class="sec-head"><span class="label">4 · Data architecture</span><h2>ข้อมูลอะไร ใครเขียน ใครอ่าน</h2></div>
+  <p class="muted">ทุกไฟล์ที่ข้ามขอบเขตของส่วนประกอบมี JSON Schema และผูกกันด้วย sha256</p>
+  <div class="tablewrap"><table>
+    <tr><th>ข้อมูล</th><th>อยู่ที่</th><th>ผู้เขียน</th><th>ผู้อ่าน</th><th>สาระ</th></tr>
+    <tr><td>Bundle และ manifest</td><td>Release Store</td><td>Pipeline ไม่เขียนทับ</td><td>Updater, Hub</td><td>ทุกอย่างของหนึ่ง release พร้อม sha256 ของทุกไฟล์ git commit และ build ของ CiRA CORE ที่รองรับ</td></tr>
+    <tr><td>ไฟล์ประกาศรุ่น (channel)</td><td>Release Store</td><td>Pipeline หลังอนุมัติ</td><td>Updater, Hub</td><td>กลุ่มนี้ควรใช้รุ่นใด ใครอนุมัติ เมื่อไร</td></tr>
+    <tr><td>รายงาน</td><td>Release Store</td><td>Updater สร้างได้ แก้ไม่ได้</td><td>Hub</td><td>ใครกดอะไร เมื่อไร จากรุ่นใดไปรุ่นใด ผลเป็นอย่างไร</td></tr>
+    <tr><td>Heartbeat</td><td>เครื่องหน้างาน</td><td>flow ที่กำลังรัน</td><td>Updater</td><td>รุ่นที่รันอยู่จริง ใช้ยืนยันหลังติดตั้ง</td></tr>
+    <tr><td>สถานะของเครื่อง</td><td>เครื่องหน้างาน</td><td>Updater</td><td>Updater</td><td>รุ่นปัจจุบัน รุ่นก่อนหน้า และการติดตั้งที่กำลังทำ</td></tr>
+    <tr><td>Model card</td><td>git ของ application</td><td>Model trainer ผ่าน PR</td><td>Pipeline, Hub</td><td>dataset ที่ใช้ การตั้งค่า ผลทดสอบ ผู้เทรน ผู้อนุมัติ สถานะ</td></tr>
+    <tr><td>ใบกำกับ dataset</td><td>Dataset store และทะเบียนใน git</td><td>Dataset steward</td><td>Model trainer, Pipeline</td><td>ที่มา จำนวนต่อ class sha256 ของทุกภาพ กำหนดเก็บรักษา</td></tr>
+  </table></div>
+  <div class="grid wide">
+    <div class="card"><h3>แหล่งความจริง</h3><p>git เป็นแหล่งความจริงของ flow โค้ด และทะเบียน ที่เก็บรุ่นเป็นแหล่งความจริงของสิ่งที่ปล่อยและสิ่งที่ติดตั้ง Hub ไม่มีข้อมูลต้นทางของตัวเอง</p></div>
+    <div class="card"><h3>การเก็บรักษา</h3><p>ไฟล์ประกาศรุ่นและประวัติเก็บตลอดไป รายงานเก็บอย่างน้อย 2 ปี (ค่าที่เสนอ) dataset ที่มีภาพบุคคลลบภาพเมื่อครบกำหนดโดยคงใบกำกับ</p></div>
+    <div class="card"><h3>ความเข้ากันได้</h3><p>ทุกไฟล์มีเลข <code>schema</code> Updater ของรุ่นเก่าต้องอ่านไฟล์ประกาศรุ่นของรุ่นใหม่ได้ เพราะการติดตั้งรุ่นใหม่ใช้ Updater ของรุ่นที่ติดตั้งอยู่</p></div>
+  </div>
+</section>
+
+<section id="technology">
+  <div class="sec-head"><span class="label">5 · Technology architecture</span><h2>เทคโนโลยีและการ deploy</h2></div>
+  <div class="tablewrap"><table>
+    <tr><th>ส่วน</th><th>เทคโนโลยี</th><th>รันที่</th><th>เหตุผล</th></tr>
+    <tr><td>Source control และ pipeline</td><td>Git และ GitHub (Repositories, Pull Requests, GitHub Actions)</td><td>บริการ Git ขององค์กร</td><td>ทีมพัฒนาใช้ Git และ Pull Request เป็นมาตรฐานเดียว</td></tr>
+    <tr><td>เครื่องมือ <code>rhub</code></td><td>Python 3.10</td><td>เครื่อง dev และเครื่อง build</td><td>ภาษาเดียวกับโค้ดในกล่อง Python+</td></tr>
+    <tr><td>Release Store</td><td>โฟลเดอร์แชร์แบบ SMB และสิทธิ์ของ NTFS</td><td>file server ภายใน</td><td>ไม่ต้องมีเซิร์ฟเวอร์ใหม่ เครื่องหน้างานไม่ต้องออกอินเทอร์เน็ต</td></tr>
+    <tr><td>Updater</td><td>Python standard library และหน้าเว็บในเครื่องที่เปิดใน Microsoft Edge</td><td>เครื่องหน้างาน เฉพาะตอนเปิด</td><td>ไม่ต้องติดตั้งอะไรเพิ่ม ฟังเฉพาะที่ loopback</td></tr>
+    <tr><td>Site runtime</td><td>Windows Task Scheduler, junction ของ Windows</td><td>เครื่องหน้างาน</td><td>สลับรุ่นด้วยการแทน junction ครั้งเดียว</td></tr>
+    <tr><td>การทดสอบ model</td><td>CiRA CORE บน Windows ผ่าน flow ทดสอบ</td><td>เครื่อง build</td><td>ไฟล์ model ใช้นอก CiRA CORE ไม่ได้</td></tr>
+    <tr><td>Hub (ระยะที่ 2)</td><td>FastAPI, SQLite, หน้าเว็บ static หลัง reverse proxy ขององค์กร</td><td>เครื่องภายใน</td><td>ข้อมูลสร้างใหม่ได้ จึงไม่ต้องมีฐานข้อมูลที่ต้องดูแล</td></tr>
+  </table></div>
+
+  <h3>ข้อจำกัดจาก CiRA CORE ที่กำหนดสถาปัตยกรรม</h3>
+  <p class="small">ทดสอบใน POC กับ CiRA CORE <span class="mono">1.9.4@260516</span> บน Windows 11</p>
+  <div class="grid wide">
+    <div class="card"><h3>ต้องมี desktop</h3><p>บน Windows กล่อง DeepDetect รันแบบไม่มีจอไม่ได้ เครื่องหน้างานและเครื่อง build จึงต้องมีผู้ใช้ sign in ค้างไว้</p></div>
+    <div class="card"><h3>model ปิด</h3><p>ไฟล์ model ที่ export ใช้นอก CiRA CORE ไม่ได้ การประเมินทุกอย่างจึงผ่าน CiRA CORE</p></div>
+    <div class="card"><h3>path แบบ absolute</h3><p>flow เก็บ path ของ model และของ Python แบบเต็ม ตัวติดตั้งจึงเขียน path ใหม่ต่อเครื่อง</p></div>
+    <div class="card"><h3>ต้องเปิดใหม่หลังสลับรุ่น</h3><p>โปรแกรมไม่โหลด flow ใหม่เอง Updater จึงมีขั้นหยุดและเปิด ซึ่งยังไม่ได้พิสูจน์ว่าทำอัตโนมัติได้</p></div>
+    <div class="card"><h3>เลข build</h3><p>เลข 1.9.4 เดียวกันมีหลาย build จึงอ้างด้วยเลขเต็ม และ Updater ตรวจก่อนติดตั้ง</p></div>
+  </div>
+</section>
+
+<section id="security">
+  <div class="sec-head"><span class="label">6 · Security architecture</span><h2>ขอบเขตความเชื่อถือและมาตรการ</h2></div>
+  <div class="grid wide">
+    <div class="card"><h3>ไม่เพิ่มช่องทางเข้า</h3><p>ไม่มี agent ไม่มี port ขาเข้า Updater ฟังเฉพาะที่ loopback และต้องมี token ต่อการเปิดหนึ่งครั้ง</p></div>
+    <div class="card"><h3>สิทธิ์น้อยที่สุด</h3><p>บัญชีสามแบบต่อที่เก็บรุ่น: pipeline เขียน, เครื่องหน้างานอ่านและสร้างรายงาน, Hub อ่าน</p></div>
+    <div class="card"><h3>ความสมบูรณ์ของ release</h3><p>sha256 ในไฟล์ประกาศรุ่นและใน manifest Updater ปฏิเสธไฟล์ที่ไม่ตรง POC ยืนยันแล้วว่าแก้หนึ่ง byte ถูกปฏิเสธ</p></div>
+    <div class="card"><h3>ตรวจสอบย้อนหลังได้</h3><p>การอนุมัติอยู่ในประวัติของ pipeline การติดตั้งอยู่ในรายงานที่เครื่องหน้างานแก้ย้อนหลังไม่ได้</p></div>
+    <div class="card"><h3>ล้มเหลวอย่างปลอดภัย</h3><p>ขั้นที่ล้มได้ทำก่อนสลับรุ่น ไฟดับกลางทางแล้วเครื่องยังใช้รุ่นเดิม</p></div>
+    <div class="card"><h3>ความพร้อมใช้</h3><p>ส่วนกลางล่มไม่กระทบการผลิต และยังอัปเดตจากสื่อบันทึกได้</p></div>
+  </div>
+  <div class="note">
+    <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#7A4B00" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg>
+    <div><b>ช่องว่างที่รู้:</b> ระยะที่ 1 ยังไม่มีการเซ็น bundle ผู้ที่เขียนที่เก็บรุ่นได้จึงปลอมได้ทั้งไฟล์และ hash ระหว่างนั้นพึ่งสิทธิ์ของที่เก็บและประวัติการประกาศ การเซ็นอยู่ในระยะที่ 2 และสิทธิ์แบบ "สร้างได้ แก้ไม่ได้" ยังต้องยืนยันกับ file server จริง</div>
+  </div>
+</section>
+
+<section id="governance">
+  <div class="sec-head"><span class="label">7 · AI governance</span><h2>ตามรอยจากจุดติดตั้งย้อนถึง dataset</h2></div>
+  <p class="muted">ระบบ release ควบคุมตั้งแต่ไฟล์ model เป็นต้นไปอยู่แล้ว การกำกับดูแลเพิ่มสามช่วงแรก แต่ละช่วงผูกกับช่วงถัดไปด้วย sha256</p>
+  <div class="chain">
+    <div class="link new"><span class="k">เพิ่ม</span><b>Dataset version</b><span class="small">แก้ไม่ได้ มีใบกำกับ</span></div>
+    <div class="link new"><span class="k">เพิ่ม</span><b>การเทรน</b><span class="small">หลักฐานจากไฟล์ของ DeepTrain</span></div>
+    <div class="link new"><span class="k">เพิ่ม</span><b>Model card</b><span class="small">สถานะ ทดลอง, อนุมัติ, เลิกใช้</span></div>
+    <div class="link"><span class="k">มีแล้ว</span><b>ผลทดสอบ</b><span class="small">ชุดภาพมาตรฐานราย class</span></div>
+    <div class="link"><span class="k">มีแล้ว</span><b>การอนุมัติ</b><span class="small">ผู้อนุมัติไม่ใช่ผู้เทรน</span></div>
+    <div class="link"><span class="k">มีแล้ว</span><b>Release</b><span class="small">manifest รวม model card</span></div>
+    <div class="link"><span class="k">มีแล้ว</span><b>จุดติดตั้ง</b><span class="small">รายงานและ heartbeat</span></div>
+  </div>
+  <div class="tablewrap"><table>
+    <tr><th>หน้าที่ตาม NIST AI RMF</th><th>การออกแบบที่ตอบ</th><th>ช่องว่าง</th></tr>
+    <tr><td>Govern</td><td>บทบาท 5 บทบาทและการแยกหน้าที่</td><td>ยังไม่มีนโยบาย AI ระดับองค์กรให้อ้างถึง</td></tr>
+    <tr><td>Map</td><td>model card ระบุวัตถุประสงค์ ระดับความเสี่ยง และข้อจำกัดที่รู้</td><td>เกณฑ์จัดระดับความเสี่ยงยังหยาบ</td></tr>
+    <tr><td>Measure</td><td>ชุดภาพมาตรฐานแยกจากชุดเทรน เกณฑ์ราย class</td><td>ชุดภาพปัจจุบันเป็นภาพสังเคราะห์</td></tr>
+    <tr><td>Manage</td><td>สถานะของ model การย้อนรุ่น การเลิกใช้</td><td>การติดตามหลังใช้งานอยู่ระยะที่ 3</td></tr>
+  </table></div>
+  <p class="small">การจับคู่นี้เป็นระดับหัวข้อโดยผู้ออกแบบ ไม่ใช่ผลการตรวจประเมิน หัวข้อข้อมูลส่วนบุคคล (PDPA) ของภาพที่มีบุคคลต้องให้ฝ่ายกฎหมายกำหนด</p>
+</section>
+
+<section id="decisions">
+  <div class="sec-head"><span class="label">8 · การตัดสินใจเชิงสถาปัตยกรรม</span><h2>เลือกอะไร และไม่เลือกอะไร</h2></div>
+  <div class="tablewrap"><table>
+    <tr><th>ADR</th><th>การตัดสินใจ</th><th>ทางที่ไม่เลือก</th><th>สถานะ</th></tr>
+    <tr><td class="mono">0001</td><td>เครื่องหน้างานดึงเอง ไม่มี agent</td><td>runner หรือ agent บนเครื่องหน้างาน, ยิงจากเครื่องกลาง</td><td><span class="badge ok">ยืนยันแล้ว</span></td></tr>
+    <tr><td class="mono">0002</td><td>คนกดอัปเดต ไม่ auto deploy</td><td>สคริปต์ตามเวลาที่ติดตั้งเอง, แจ้งเตือนแล้วติดตั้งเองถ้าไม่มีใครตอบ</td><td><span class="badge ok">ยืนยันแล้ว</span></td></tr>
+    <tr><td class="mono">0003</td><td>Release Store เป็นโฟลเดอร์แชร์ภายใน</td><td>GitHub Releases หรือ Cloud Storage โดยตรงจากเครื่องหน้างาน, เว็บเซิร์ฟเวอร์ภายใน</td><td><span class="badge wait">เสนอ</span></td></tr>
+    <tr><td class="mono">0004</td><td>การอนุมัติอยู่ใน pipeline Hub ดูอย่างเดียว</td><td>ปุ่มอนุมัติใน Hub</td><td><span class="badge ok">ยืนยันแล้ว</span></td></tr>
+    <tr><td class="mono">0005</td><td>Updater เป็นหน้าเว็บในเครื่อง</td><td>tkinter, Electron หรือโปรแกรม native</td><td><span class="badge wait">เสนอ</span></td></tr>
+    <tr><td class="mono">0006</td><td>ตรวจสุขภาพด้วยไฟล์ heartbeat</td><td>เรียก ROS service ซึ่งชื่อสุ่มทุกครั้ง, เรียก API Server ของผู้ผลิต</td><td><span class="badge wait">เสนอ</span></td></tr>
+    <tr><td class="mono">0007</td><td>Hub รับข้อมูลด้วยการอ่านไฟล์รายงาน</td><td>ให้เครื่องหน้างานเรียก API ของ Hub, MQTT</td><td><span class="badge wait">เสนอ</span></td></tr>
+    <tr><td class="mono">0008</td><td>แยก platform กับ application เป็นคนละ repo</td><td>repo เดียวรวมทุกอย่าง</td><td><span class="badge wait">เสนอ รอยืนยัน</span></td></tr>
+    <tr><td class="mono">0009</td><td>ทดสอบ model ผ่าน CiRA CORE บนเครื่อง build ที่เป็น Windows</td><td>Docker บน Linux แบบไม่มีจอ, ประเมินนอก CiRA CORE</td><td><span class="badge wait">เสนอ</span></td></tr>
+    <tr><td class="mono">0010</td><td>กำกับดูแล model และ dataset ด้วยทะเบียนใน git และ sha256</td><td>MLflow หรือ model registry สำเร็จรูป, DVC</td><td><span class="badge ok">ยืนยันแล้ว</span></td></tr>
+  </table></div>
+</section>
+
+<section id="roadmap">
+  <div class="sec-head"><span class="label">9 · Roadmap</span><h2>สามระยะ</h2></div>
+  <div class="road">
+    <div class="phase"><header><b>ระยะที่ 1 · อัปเดตด้วยปุ่มเดียว</b><span>M1 – M3</span></header>
+      <div class="body"><ul><li>เครื่องมือสร้าง bundle และที่เก็บรุ่น</li><li>ควบคุม CiRA CORE จากสคริปต์</li><li>Updater และหน้าจอ</li><li>pipeline ประกาศรุ่นและย้อนรุ่น</li><li>รายงานรุ่นแบบหน้าเดียว</li></ul>
+      <p class="small"><b>จบเมื่อ:</b> สองเครื่องอัปเดตและย้อนกลับผ่าน pipeline จริง</p></div></div>
+    <div class="phase"><header><b>ระยะที่ 2 · มองเห็นและกำกับดูแล</b><span>M4</span></header>
+      <div class="body"><ul><li>Hub และ dashboard</li><li>ที่เก็บ dataset และ model card</li><li>จุดตรวจ governance ใน pipeline</li><li>เซ็น bundle</li><li>ตรวจจับไฟล์ที่ถูกแก้ที่หน้างาน</li></ul>
+      <p class="small"><b>จบเมื่อ:</b> จากจุดติดตั้งไล่ย้อนถึง dataset ได้จากหน้าจอเดียว</p></div></div>
+    <div class="phase"><header><b>ระยะที่ 3 · ขยาย</b><span>M5</span></header>
+      <div class="body"><ul><li>แจ้งเตือนจุดที่ค้างรุ่น</li><li>รองรับ Ubuntu และ Jetson</li><li>ชุดภาพมาตรฐานจากงานจริง</li><li>สถิติการใช้งานของ model จากหน้างาน</li></ul>
+      <p class="small"><b>จบเมื่อ:</b> แจ้งเตือนทำงาน และมีจุดติดตั้งบน Linux</p></div></div>
+  </div>
+  <div class="grid">
+    <div class="card"><span class="label">ความต้องการ</span><span class="num">56</span><span class="small">40 เชิงหน้าที่ และ 16 เชิงคุณภาพ</span></div>
+    <div class="card"><span class="label">กรณีทดสอบ</span><span class="num">84</span><span class="small">ผูกกับความต้องการครบทุกข้อ</span></div>
+    <div class="card"><span class="label">Work package</span><span class="num">23</span><span class="small">9 งานในระยะที่ 1</span></div>
+    <div class="card"><span class="label">ประเมินเวลา</span><span class="num">ยังไม่มี</span><span class="small">ประเมินได้หลังพิสูจน์การควบคุม CiRA CORE (M1)</span></div>
+  </div>
+</section>
+
+<section id="risks">
+  <div class="sec-head"><span class="label">10 · ความเสี่ยงและสิ่งที่ต้องตัดสินใจ</span><h2>สิ่งที่ผู้บริหารควรรู้</h2></div>
+  <div class="tablewrap"><table>
+    <tr><th>ความเสี่ยงหลัก</th><th>ผลกระทบ</th><th>การรับมือ</th></tr>
+    <tr><td>ปิดและเปิด CiRA CORE จากสคริปต์ไม่ได้</td><td><span class="badge fail">สูง</span></td><td>ทดสอบเป็นงานแรก มีทางสำรองให้คนกดตามหน้าจอ</td></tr>
+    <tr><td>license ของเครื่อง dev หมดอายุ 27 ธ.ค. 2026</td><td><span class="badge fail">สูง</span></td><td>ต่ออายุก่อนกำหนด ไม่เช่นนั้นการทดสอบ model และการออกรุ่นหยุด</td></tr>
+    <tr><td>จุดติดตั้งไม่กดอัปเดต</td><td><span class="badge wait">กลาง</span></td><td>สถานะในรายงาน กำหนดอัปเดต และ Site owner รายจุด</td></tr>
+    <tr><td>ผู้ผลิตเปลี่ยนรูปแบบไฟล์หรือพฤติกรรมในรุ่นถัดไป</td><td><span class="badge fail">สูง</span></td><td>ชุดทดสอบความเข้ากันได้ก่อนรับ build ใหม่</td></tr>
+    <tr><td>ความรู้อยู่ที่คนคนเดียว</td><td><span class="badge fail">สูง</span></td><td>เอกสารชุดนี้ การ review โดยคนที่สอง และ runbook ที่ซ้อมจริง</td></tr>
+    <tr><td>เครื่อง build มีเครื่องเดียว</td><td><span class="badge wait">กลาง</span></td><td>จุดติดตั้งยังทำงานและย้อนกลับได้โดยไม่พึ่งเครื่อง build</td></tr>
+  </table></div>
+  <p class="small">ระดับผลกระทบเป็นการประเมินของผู้ออกแบบ ยังไม่ได้ทบทวนร่วมกับผู้มีส่วนได้ส่วนเสีย ทะเบียนเต็มมี 21 ข้อ</p>
+
+  <h3>สิ่งที่ขอให้ตัดสินใจ</h3>
+  <div class="tablewrap"><table>
+    <tr><th>เรื่อง</th><th>ข้อเสนอ</th><th>จำเป็นก่อน</th></tr>
+    <tr><td>ต่ออายุ license ของเครื่อง dev</td><td>ก่อน 27 ธ.ค. 2026</td><td>ทันที</td></tr>
+    <tr><td>ที่ตั้งของ Release Store</td><td>โฟลเดอร์แชร์ภายในที่ทุกจุดอ่านได้ พร้อมบัญชีสามแบบ</td><td>งานสร้าง bundle และที่เก็บรุ่น</td></tr>
+    <tr><td>แยก platform กับ application</td><td>แยกเป็นคนละ repo</td><td>งานสร้าง bundle และที่เก็บรุ่น</td></tr>
+    <tr><td>GitHub organization และชื่อ repository</td><td>[องค์กรระบุ]</td><td>งาน pipeline</td></tr>
+    <tr><td>ผู้อนุมัติรุ่นของ pilot และ production</td><td>[ชื่อ]</td><td>งาน pipeline</td></tr>
+    <tr><td>เครื่อง Windows ที่สองสำหรับจุดนำร่อง</td><td>ติดตั้ง CiRA CORE build เดียวกัน</td><td>การทดสอบสองเครื่อง</td></tr>
+    <tr><td>ที่ตั้งของ dataset store และ Dataset steward</td><td>[องค์กรระบุ]</td><td>ระยะที่ 2</td></tr>
+  </table></div>
+</section>
+
+</div>
+<footer>
+  IoT Release Hub · Enterprise Architecture · RH-DES-012 รุ่น 0.1 (24 พ.ย. 2026) · สถานะร่าง<br>
+  สรุปจากเอกสารใน <span class="mono">docs/</span> ของ repo <span class="mono">iot-release-hub</span> จากผล POC และการตัดสินใจของเจ้าของโครงการ รายละเอียดอยู่ที่ <span class="mono">docs/03-design/architecture.md</span>
+</footer>
+</div>
+</div>
+</body>
+</html>

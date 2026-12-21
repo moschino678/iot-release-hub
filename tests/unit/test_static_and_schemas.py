@@ -154,7 +154,7 @@ def test_no_secrets_in_repository_tc_n03() -> None:
         re.compile(r"ghp_[A-Za-z0-9]{36}"),
         re.compile(r"AKIA[0-9A-Z]{16}"),
     ]
-    for folder in ("src", "site", "hub", "pipelines", "schemas"):
+    for folder in ("src", "site", "hub", ".github", "schemas"):
         for f in (root / folder).rglob("*"):
             if not f.is_file() or "__pycache__" in f.parts:
                 continue

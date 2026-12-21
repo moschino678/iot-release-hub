@@ -100,9 +100,9 @@ def atomic_write_json(target: Path, payload: Any) -> None:
 
 
 def read_json(path: Path) -> Any:
-    """Read UTF-8 JSON file and raise ReleaseHubError on failure."""
+    """Read UTF-8 JSON file (tolerating Windows UTF-8 BOM) and raise ReleaseHubError on failure."""
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        return json.loads(path.read_text(encoding="utf-8-sig"))
     except FileNotFoundError as exc:
         raise ReleaseHubError(f"File not found: {path}") from exc
     except json.JSONDecodeError as exc:

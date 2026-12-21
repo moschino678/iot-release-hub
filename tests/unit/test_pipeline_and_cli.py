@@ -200,7 +200,7 @@ def test_store_publish_immutability_channels_and_rollback_tc_p11_to_p17(
         channel="pilot",
         version="0.2.0",
         published_by="somchai.approver",
-        pipeline_run="https://dev.azure.com/org/proj/_build/results?buildId=99",
+        pipeline_run="https://github.com/org/box-inspect/actions/runs/99",
     )
     pilot_doc = json.loads(pilot_file.read_text(encoding="utf-8"))
     assert pilot_doc["published_by"] == "somchai.approver"
