@@ -48,7 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Publish Rollback Pointer to Channel
-        shell: pwsh
+        shell: powershell
         env:
           RHUB_SIGNING_KEY: ${{ secrets.RHUB_SIGNING_KEY }}
         run: |
@@ -58,9 +58,9 @@ jobs:
           if ($env:RHUB_SIGNING_KEY) {
             $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
             Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
-            rhub store publish-channel "${{ inputs.channel }}" "${{ inputs.version }}" --app "${{ inputs.app }}" --store "${{ inputs.store }}" --rollback --notes-file $notesFile --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
+            python -m release_hub.cli store publish-channel "${{ inputs.channel }}" "${{ inputs.version }}" --app "${{ inputs.app }}" --store "${{ inputs.store }}" --rollback --notes-file $notesFile --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
             Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
           } else {
-            rhub store publish-channel "${{ inputs.channel }}" "${{ inputs.version }}" --app "${{ inputs.app }}" --store "${{ inputs.store }}" --rollback --notes-file $notesFile --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
+            python -m release_hub.cli store publish-channel "${{ inputs.channel }}" "${{ inputs.version }}" --app "${{ inputs.app }}" --store "${{ inputs.store }}" --rollback --notes-file $notesFile --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
           }
           Remove-Item $notesFile -Force -ErrorAction SilentlyContinue

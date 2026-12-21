@@ -48,15 +48,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Run Lint, Unit Tests, Flow Check & Model Check
-        shell: pwsh
+        shell: powershell
         run: |
           python -m ruff check .
           python -m pytest tests/
-          rhub flow check flows
+          python -m release_hub.cli flow check flows
           if ("${{ inputs.dataset_store }}" -ne "") {
-            rhub model check --model-store "${{ inputs.model_store }}" --dataset-store "${{ inputs.dataset_store }}"
+            python -m release_hub.cli model check --model-store "${{ inputs.model_store }}" --dataset-store "${{ inputs.dataset_store }}"
           } else {
-            rhub model check --model-store "${{ inputs.model_store }}"
+            python -m release_hub.cli model check --model-store "${{ inputs.model_store }}"
           }
 
   build-and-publish:
@@ -70,7 +70,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify Git Tag Matches app.json Version (FR-P2)
         id: meta
-        shell: pwsh
+        shell: powershell
         run: |
           $tagVer = "${{ github.ref_name }}".TrimStart("v")
           $appVer = (Get-Content app.json -Raw | ConvertFrom-Json).version
@@ -80,27 +80,27 @@ jobs:
           }
           "version=$appVer" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
       - name: Evaluate Golden Set, Build, Sign & Publish Bundle
-        shell: pwsh
+        shell: powershell
         env:
           RHUB_SIGNING_KEY: ${{ secrets.RHUB_SIGNING_KEY }}
         run: |
           $runUrl = "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
           if ("${{ inputs.golden_set }}" -ne "" -and "${{ inputs.golden_endpoint }}" -ne "") {
-            rhub golden eval --set "${{ inputs.golden_set }}" --flow-endpoint "${{ inputs.golden_endpoint }}" --out golden-result.json
+            python -m release_hub.cli golden eval --set "${{ inputs.golden_set }}" --flow-endpoint "${{ inputs.golden_endpoint }}" --out golden-result.json
           }
           if (Test-Path golden-result.json) {
-            rhub bundle build --model-store "${{ inputs.model_store }}" --golden-result golden-result.json --pipeline-run "$runUrl" --out-dir dist
+            python -m release_hub.cli bundle build --model-store "${{ inputs.model_store }}" --golden-result golden-result.json --pipeline-run "$runUrl" --out-dir dist
           } else {
-            rhub bundle build --model-store "${{ inputs.model_store }}" --pipeline-run "$runUrl" --out-dir dist
+            python -m release_hub.cli bundle build --model-store "${{ inputs.model_store }}" --pipeline-run "$runUrl" --out-dir dist
           }
           Get-ChildItem dist\*.tar.gz | ForEach-Object {
             if ($env:RHUB_SIGNING_KEY) {
               $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
               Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
-              rhub sign $_.FullName --key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
+              python -m release_hub.cli sign $_.FullName --key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
               Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
             }
-            rhub store publish-bundle $_.FullName --store "${{ inputs.store }}"
+            python -m release_hub.cli store publish-bundle $_.FullName --store "${{ inputs.store }}"
           }
 
   promote-staging:
@@ -110,7 +110,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Publish Release to staging.json
-        shell: pwsh
+        shell: powershell
         env:
           RHUB_SIGNING_KEY: ${{ secrets.RHUB_SIGNING_KEY }}
         run: |
@@ -118,10 +118,10 @@ jobs:
           if ($env:RHUB_SIGNING_KEY) {
             $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
             Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
-            rhub store publish-channel staging "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
+            python -m release_hub.cli store publish-channel staging "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
             Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
           } else {
-            rhub store publish-channel staging "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
+            python -m release_hub.cli store publish-channel staging "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
           }
 
   promote-pilot:
@@ -132,7 +132,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Publish Release to pilot.json
-        shell: pwsh
+        shell: powershell
         env:
           RHUB_SIGNING_KEY: ${{ secrets.RHUB_SIGNING_KEY }}
         run: |
@@ -140,10 +140,10 @@ jobs:
           if ($env:RHUB_SIGNING_KEY) {
             $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
             Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
-            rhub store publish-channel pilot "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
+            python -m release_hub.cli store publish-channel pilot "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
             Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
           } else {
-            rhub store publish-channel pilot "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
+            python -m release_hub.cli store publish-channel pilot "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
           }
 
   promote-production:
@@ -154,7 +154,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Publish Release to production.json
-        shell: pwsh
+        shell: powershell
         env:
           RHUB_SIGNING_KEY: ${{ secrets.RHUB_SIGNING_KEY }}
         run: |
@@ -162,8 +162,8 @@ jobs:
           if ($env:RHUB_SIGNING_KEY) {
             $keyFile = Join-Path $env:RUNNER_TEMP "ed25519.key"
             Set-Content -Path $keyFile -Value $env:RHUB_SIGNING_KEY -NoNewline
-            rhub store publish-channel production "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
+            python -m release_hub.cli store publish-channel production "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl" --signing-key "@$keyFile" --key-id "${{ inputs.signing_key_id }}"
             Remove-Item $keyFile -Force -ErrorAction SilentlyContinue
           } else {
-            rhub store publish-channel production "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
+            python -m release_hub.cli store publish-channel production "${{ needs.build-and-publish.outputs.version }}" --store "${{ inputs.store }}" --published-by "${{ github.actor }}" --pipeline-run "$runUrl"
           }
