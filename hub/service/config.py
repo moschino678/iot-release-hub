@@ -1,4 +1,4 @@
-"""Hub runtime configuration, password hashing, and logging setup (stdlib only)."""
+"""Hub runtime configuration, RBAC user roles, password hashing, and logging (stdlib only)."""
 
 from __future__ import annotations
 
@@ -16,6 +16,70 @@ from typing import Any
 DEFAULT_CONFIG_PATH = Path(r"C:\ProgramData\ReleaseHub\hub-config.json")
 PBKDF2_ITERATIONS = 200_000
 
+VALID_ROLES = ("admin", "supervisor", "auditor", "site_owner", "operator")
+
+ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
+    "admin": frozenset({"overview", "sites", "releases", "models", "events"}),
+    "supervisor": frozenset({"overview", "sites", "releases", "models", "events"}),
+    "auditor": frozenset({"overview", "sites", "releases", "models", "events"}),
+    "site_owner": frozenset({"overview", "sites", "events"}),
+    "operator": frozenset({"overview", "sites"}),
+}
+
+ROLE_LABELS_TH: dict[str, str] = {
+    "admin": "ผู้ดูแลระบบ (Admin)",
+    "supervisor": "หัวหน้างาน (Supervisor)",
+    "auditor": "ผู้ตรวจสอบคุณภาพ (Auditor)",
+    "site_owner": "ผู้ดูแลจุดติดตั้ง (Site Owner)",
+    "operator": "พนักงานหน้างาน (Operator)",
+}
+
+
+@dataclass
+class UserAccount:
+    username: str
+    password_hash: str
+    role: str = "admin"
+    sites: list[str] = field(default_factory=list)
+
+    def has_permission(self, perm: str) -> bool:
+        return perm in ROLE_PERMISSIONS.get(self.role, frozenset())
+
+    def can_access_site(self, site_id: str) -> bool:
+        return (not self.sites) or (site_id in self.sites)
+
+    def to_public_dict(self, auth_enabled: bool = True) -> dict[str, Any]:
+        return {
+            "username": self.username,
+            "role": self.role,
+            "label_th": ROLE_LABELS_TH.get(self.role, self.role),
+            "permissions": sorted(ROLE_PERMISSIONS.get(self.role, frozenset())),
+            "allowed_sites": list(self.sites),
+            "auth_enabled": auth_enabled,
+        }
+
+
+def normalize_users(raw_users: dict[str, Any] | None) -> dict[str, UserAccount]:
+    """Normalize legacy {user: hash} and RBAC {user: {password, role, sites}} maps."""
+    result: dict[str, UserAccount] = {}
+    for uname, entry in (raw_users or {}).items():
+        if isinstance(entry, UserAccount):
+            result[uname] = entry
+        elif isinstance(entry, str):
+            result[uname] = UserAccount(username=uname, password_hash=entry, role="admin")
+        elif isinstance(entry, dict):
+            role = str(entry.get("role", "admin"))
+            if role not in VALID_ROLES:
+                role = "operator"
+            sites = [str(s).strip() for s in (entry.get("sites") or []) if str(s).strip()]
+            result[uname] = UserAccount(
+                username=uname,
+                password_hash=str(entry.get("password", "")),
+                role=role,
+                sites=sites,
+            )
+    return result
+
 
 @dataclass
 class HubConfig:
@@ -26,11 +90,14 @@ class HubConfig:
     ingest_interval_sec: float = 60.0
     silent_after_days: int = 7
     log_dir: Path = Path(r"C:\ProgramData\ReleaseHub\logs")
-    users: dict[str, str] = field(default_factory=dict)
+    users: dict[str, Any] = field(default_factory=dict)
 
     @property
     def auth_enabled(self) -> bool:
         return bool(self.users)
+
+    def user_accounts(self) -> dict[str, UserAccount]:
+        return normalize_users(self.users)
 
 
 def hash_password(password: str, *, salt: bytes | None = None) -> str:
@@ -77,12 +144,19 @@ def load_config(path: Path | None) -> HubConfig:
     cfg.silent_after_days = int(raw.get("silent_after_days", cfg.silent_after_days))
     if "log_dir" in raw:
         cfg.log_dir = Path(raw["log_dir"])
-    cfg.users = {str(k): str(v) for k, v in (raw.get("users") or {}).items()}
+    cfg.users = dict(raw.get("users") or {})
     return cfg
 
 
 def save_config(cfg: HubConfig, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
+    serialized_users: dict[str, Any] = {}
+    for uname, acc in cfg.user_accounts().items():
+        serialized_users[uname] = {
+            "password": acc.password_hash,
+            "role": acc.role,
+            "sites": acc.sites,
+        }
     payload = {
         "store": str(cfg.store),
         "db": str(cfg.db),
@@ -91,24 +165,27 @@ def save_config(cfg: HubConfig, path: Path) -> None:
         "ingest_interval_sec": cfg.ingest_interval_sec,
         "silent_after_days": cfg.silent_after_days,
         "log_dir": str(cfg.log_dir),
-        "users": cfg.users,
+        "users": serialized_users,
     }
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def setup_logging(log_dir: Path) -> logging.Logger:
-    """Rotating file log (5 files x 5 MB) plus console output."""
-    log_dir.mkdir(parents=True, exist_ok=True)
+    """Rotating file log (5 files x 5 MB) plus console output; falls back gracefully on EACCES."""
     logger = logging.getLogger("release_hub.hub")
     logger.setLevel(logging.INFO)
     if not logger.handlers:
         fmt = logging.Formatter("%(asctime)s %(levelname)s %(message)s")
-        file_h = logging.handlers.RotatingFileHandler(
-            log_dir / "hub.log", maxBytes=5 * 1024 * 1024, backupCount=5, encoding="utf-8"
-        )
-        file_h.setFormatter(fmt)
+        try:
+            log_dir.mkdir(parents=True, exist_ok=True)
+            file_h = logging.handlers.RotatingFileHandler(
+                log_dir / "hub.log", maxBytes=5 * 1024 * 1024, backupCount=5, encoding="utf-8"
+            )
+            file_h.setFormatter(fmt)
+            logger.addHandler(file_h)
+        except OSError:
+            pass
         console_h = logging.StreamHandler()
         console_h.setFormatter(fmt)
-        logger.addHandler(file_h)
         logger.addHandler(console_h)
     return logger

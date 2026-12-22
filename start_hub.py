@@ -30,6 +30,7 @@ os.environ["RHUB_PLATFORM_ROOT"] = str(REPO_ROOT)
 from hub.service.app import create_hub_app  # noqa: E402
 from hub.service.config import (  # noqa: E402
     DEFAULT_CONFIG_PATH,
+    VALID_ROLES,
     hash_password,
     load_config,
     save_config,
@@ -65,6 +66,17 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Password for --add-user (prompted securely if omitted)",
     )
+    parser.add_argument(
+        "--role",
+        default="admin",
+        choices=list(VALID_ROLES),
+        help="RBAC role for --add-user (admin, supervisor, auditor, site_owner, operator)",
+    )
+    parser.add_argument(
+        "--sites",
+        default="",
+        help="Comma-separated allowed site IDs for site_owner/operator (empty = all sites)",
+    )
     args = parser.parse_args(argv)
 
     cfg_path: Path | None
@@ -93,10 +105,15 @@ def main(argv: list[str] | None = None) -> int:
         target_cfg = cfg_path or DEFAULT_CONFIG_PATH
         if args.add_user:
             pwd = args.password or getpass.getpass(f"Password for {args.add_user}: ")
-            cfg.users[args.add_user] = hash_password(pwd)
+            sites_list = [s.strip() for s in args.sites.split(",") if s.strip()]
+            cfg.users[args.add_user] = {
+                "password": hash_password(pwd),
+                "role": args.role,
+                "sites": sites_list,
+            }
         save_config(cfg, target_cfg)
         if args.add_user:
-            print(f"[OK] Saved user '{args.add_user}' to {target_cfg}")
+            print(f"[OK] Saved user '{args.add_user}' (role={args.role}) to {target_cfg}")
         else:
             print(f"[OK] Wrote Hub config to {target_cfg}")
         return 0
@@ -117,8 +134,11 @@ def main(argv: list[str] | None = None) -> int:
         silent_after_days=cfg.silent_after_days,
         ingest_interval_sec=cfg.ingest_interval_sec,
         auth_users=cfg.users,
+        enable_admin_actions=True,
+        config_path=cfg_path or DEFAULT_CONFIG_PATH,
     )
-    url = f"http://{cfg.host}:{cfg.port}"
+    browser_host = "127.0.0.1" if cfg.host in {"0.0.0.0", "::"} else cfg.host
+    url = f"http://{browser_host}:{cfg.port}"
     print(f"Release Hub กำลังอ่านข้อมูลจริงจาก {cfg.store} -> {url} (กด Ctrl+C เพื่อปิด)")
     if not args.no_browser:
         webbrowser.open(url)

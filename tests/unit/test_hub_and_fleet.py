@@ -499,4 +499,64 @@ def test_hub_basic_auth_and_config_roundtrip(tmp_path: Path) -> None:
         good_tok = base64.b64encode(b"supervisor:s3cr3t-pass").decode("ascii")
         r_good = client.get("/api/apps", headers={"Authorization": f"Basic {good_tok}"})
         assert r_good.status_code == 200
+        me = client.get("/api/me", headers={"Authorization": f"Basic {good_tok}"}).json()
+        assert me["username"] == "supervisor"
+        assert me["role"] == "admin"
+
+
+def test_hub_rbac_roles_and_site_scoping(tmp_path: Path) -> None:
+    """RBAC enforces per-role API access and site_owner/operator site scoping."""
+    from hub.service.config import hash_password
+
+    store = tmp_path / "rbac-store"
+    app_dir = store / "apps" / "box-inspect"
+    atomic_write_json(
+        app_dir / "sites.json",
+        {
+            "schema": 1,
+            "app": "box-inspect",
+            "updated_at": "2026-12-20T00:00:00Z",
+            "sites": [
+                {"site": "plant-a-line-1", "channel": "pilot", "owner": "owner-a"},
+                {"site": "plant-b-line-1", "channel": "production", "owner": "owner-b"},
+            ],
+        },
+    )
+    users = {
+        "owner_a": {
+            "password": hash_password("pw-a"),
+            "role": "site_owner",
+            "sites": ["plant-a-line-1"],
+        },
+        "op_1": {
+            "password": hash_password("pw-op"),
+            "role": "operator",
+            "sites": ["plant-a-line-1"],
+        },
+    }
+    hub_app = create_hub_app(
+        store_dir=store,
+        db_path=tmp_path / "rbac.sqlite3",
+        enable_background_loop=False,
+        auth_users=users,
+    )
+    tok_owner = base64.b64encode(b"owner_a:pw-a").decode("ascii")
+    tok_op = base64.b64encode(b"op_1:pw-op").decode("ascii")
+    h_owner = {"Authorization": f"Basic {tok_owner}"}
+    h_op = {"Authorization": f"Basic {tok_op}"}
+
+    with AsgiClient(hub_app) as client:
+        ov_owner = client.get("/api/apps/box-inspect/overview", headers=h_owner).json()
+        assert [s["site"] for s in ov_owner["sites"]] == ["plant-a-line-1"]
+        assert ov_owner["counts"]["total"] == 1
+        r_other = client.get("/api/apps/box-inspect/sites/plant-b-line-1", headers=h_owner)
+        assert r_other.status_code == 403
+        assert client.get("/api/apps/box-inspect/models", headers=h_owner).status_code == 403
+        assert client.get("/api/apps/box-inspect/releases", headers=h_owner).status_code == 403
+        assert client.get("/api/apps/box-inspect/events", headers=h_owner).status_code == 200
+
+        assert client.get("/api/apps/box-inspect/events", headers=h_op).status_code == 403
+        r_own = client.get("/api/apps/box-inspect/sites/plant-a-line-1", headers=h_op)
+        assert r_own.status_code == 200
+
 

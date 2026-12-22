@@ -19,11 +19,28 @@ from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from starlette.routing import Route
 
-from hub.service.config import verify_password
+from hub.service.config import (
+    ROLE_LABELS_TH,
+    VALID_ROLES,
+    HubConfig,
+    UserAccount,
+    hash_password,
+    load_config,
+    normalize_users,
+    save_config,
+    verify_password,
+)
 from hub.service.db import connect_db
 from hub.service.ingest import ingest_store
-from release_hub._io import VALID_CHANNELS, parse_semver, utc_now_iso
+from release_hub._io import (
+    VALID_CHANNELS,
+    ReleaseHubError,
+    atomic_write_json,
+    parse_semver,
+    utc_now_iso,
+)
 from release_hub.fleet import STATUS_SORT_ORDER, compute_site_status
+from release_hub.store import publish_channel
 
 
 class HubState:
@@ -202,7 +219,9 @@ def create_hub_app(
     silent_after_days: int = 7,
     ingest_interval_sec: float = 60.0,
     enable_background_loop: bool = True,
-    auth_users: dict[str, str] | None = None,
+    auth_users: dict[str, Any] | None = None,
+    enable_admin_actions: bool = False,
+    config_path: Path | None = None,
 ) -> Starlette:
     """Create the read-only Hub ASGI application."""
     resolved_store = store_dir or Path(os.environ.get("RHUB_STORE", "./store"))
@@ -233,6 +252,268 @@ def create_hub_app(
             if task is not None:
                 task.cancel()
             state.close()
+
+    users_map = normalize_users(auth_users)
+    anon_admin = UserAccount(username="guest", password_hash="", role="admin")
+
+    def _current_user(request: Request) -> UserAccount:
+        return request.scope.get("hub_user") or anon_admin
+
+    def _forbid(msg: str) -> JSONResponse:
+        return _error_response(403, "forbidden", msg)
+
+    async def api_me(request: Request) -> Response:
+        user = _current_user(request)
+        payload = user.to_public_dict(auth_enabled=bool(users_map))
+        payload["admin_actions_enabled"] = bool(enable_admin_actions and user.role == "admin")
+        return _json_ok(payload)
+
+    async def api_me_profile(request: Request) -> Response:
+        if not enable_admin_actions:
+            return _error_response(405, "method_not_allowed", "Profile updates are disabled")
+        user = _current_user(request)
+        try:
+            body = await request.json()
+        except Exception:
+            return _error_response(400, "bad_request", "Invalid JSON payload")
+        new_pwd = str(body.get("new_password", "")).strip()
+        if not new_pwd or len(new_pwd) < 4:
+            return _error_response(400, "bad_request", "รหัสผ่านใหม่ต้องมีอย่างน้อย 4 ตัวอักษร")
+        if user.username in users_map:
+            users_map[user.username].password_hash = hash_password(new_pwd)
+            if config_path is not None:
+                cfg_obj = (
+                    load_config(config_path)
+                    if config_path.is_file()
+                    else HubConfig(store=state.store_dir, db=state.db_path)
+                )
+                cfg_obj.users = dict(users_map)
+                try:
+                    save_config(cfg_obj, config_path)
+                except OSError:
+                    pass
+        return _json_ok({"ok": True, "username": user.username})
+
+    async def api_admin_sites_upsert(request: Request) -> Response:
+        _, err = _require_admin(request)
+        if err is not None:
+            return err
+        try:
+            body = await request.json()
+        except Exception:
+            return _error_response(400, "bad_request", "Invalid JSON payload")
+        app_name = str(body.get("app", "")).strip()
+        site_id = str(body.get("site", "")).strip()
+        channel = str(body.get("channel", "production")).strip()
+        owner = str(body.get("owner", "")).strip()
+        desc = str(body.get("description", "")).strip()
+        if not app_name or not site_id or channel not in VALID_CHANNELS:
+            return _error_response(400, "bad_request", "กรุณาระบุ app, site และ channel ให้ครบถ้วน")
+
+        sites_file = state.store_dir / "apps" / app_name / "sites.json"
+        if sites_file.is_file():
+            doc = json.loads(sites_file.read_text(encoding="utf-8-sig"))
+        else:
+            doc = {"schema": 1, "app": app_name, "updated_at": utc_now_iso(), "sites": []}
+
+        sites_list = [s for s in (doc.get("sites") or []) if s.get("site") != site_id]
+        sites_list.append(
+            {
+                "site": site_id,
+                "channel": channel,
+                "owner": owner,
+                "description": desc,
+            }
+        )
+        sites_list.sort(key=lambda x: str(x.get("site", "")))
+        doc["sites"] = sites_list
+        doc["updated_at"] = utc_now_iso()
+        atomic_write_json(sites_file, doc)
+        state.refresh()
+        return _json_ok({"ok": True, "site": site_id, "channel": channel})
+
+    async def api_admin_sites_delete(request: Request) -> Response:
+        _, err = _require_admin(request)
+        if err is not None:
+            return err
+        app_name = request.path_params["app"]
+        site_id = request.path_params["site"]
+        sites_file = state.store_dir / "apps" / app_name / "sites.json"
+        if not sites_file.is_file():
+            return _error_response(404, "not_found", "ไม่พบไฟล์ sites.json")
+        doc = json.loads(sites_file.read_text(encoding="utf-8-sig"))
+        doc["sites"] = [s for s in (doc.get("sites") or []) if s.get("site") != site_id]
+        doc["updated_at"] = utc_now_iso()
+        atomic_write_json(sites_file, doc)
+        with state.lock:
+            state.conn.execute("DELETE FROM sites WHERE app = ? AND site = ?", (app_name, site_id))
+            state.conn.commit()
+        state.refresh()
+        return _json_ok({"ok": True, "deleted": site_id})
+
+    def _require_admin(request: Request) -> tuple[UserAccount | None, JSONResponse | None]:
+        if not enable_admin_actions:
+            return None, _error_response(405, "method_not_allowed", "Admin actions are disabled")
+        user = _current_user(request)
+        if user.role != "admin":
+            return None, _forbid("เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถแก้ไขการตั้งค่าได้")
+        return user, None
+
+    async def api_admin_users_list(request: Request) -> Response:
+        _, err = _require_admin(request)
+        if err is not None:
+            return err
+        items = [
+            {
+                "username": acc.username,
+                "role": acc.role,
+                "label_th": ROLE_LABELS_TH.get(acc.role, acc.role),
+                "sites": acc.sites,
+            }
+            for acc in sorted(users_map.values(), key=lambda a: a.username)
+        ]
+        return _json_ok({"users": items, "roles": list(VALID_ROLES)})
+
+    async def api_admin_users_upsert(request: Request) -> Response:
+        _, err = _require_admin(request)
+        if err is not None:
+            return err
+        try:
+            body = await request.json()
+        except Exception:
+            return _error_response(400, "bad_request", "Invalid JSON payload")
+        uname = str(body.get("username", "")).strip()
+        role = str(body.get("role", "operator")).strip()
+        raw_pwd = str(body.get("password", "")).strip()
+        raw_sites = body.get("sites") or []
+        if isinstance(raw_sites, str):
+            sites = [s.strip() for s in raw_sites.split(",") if s.strip()]
+        else:
+            sites = [str(s).strip() for s in raw_sites if str(s).strip()]
+
+        if not uname:
+            return _error_response(400, "bad_request", "กรุณาระบุชื่อผู้ใช้ (username)")
+        if role not in VALID_ROLES:
+            return _error_response(400, "bad_request", f"Invalid role '{role}'")
+
+        existing = users_map.get(uname)
+        if raw_pwd:
+            pwd_hash = hash_password(raw_pwd)
+        elif existing is not None:
+            pwd_hash = existing.password_hash
+        else:
+            return _error_response(400, "bad_request", "กรุณาระบุรหัสผ่านสำหรับผู้ใช้ใหม่")
+
+        users_map[uname] = UserAccount(
+            username=uname, password_hash=pwd_hash, role=role, sites=sites
+        )
+        if config_path is not None:
+            cfg_obj = load_config(config_path) if config_path.is_file() else HubConfig(
+                store=state.store_dir, db=state.db_path
+            )
+            cfg_obj.users = dict(users_map)
+            try:
+                save_config(cfg_obj, config_path)
+            except OSError:
+                pass
+        return _json_ok({"ok": True, "username": uname, "role": role, "sites": sites})
+
+    async def api_admin_users_delete(request: Request) -> Response:
+        actor, err = _require_admin(request)
+        if err is not None or actor is None:
+            return err or _forbid("Forbidden")
+        target_user = request.path_params["username"]
+        if target_user == actor.username:
+            return _error_response(400, "bad_request", "ไม่สามารถลบบัญชีของตัวเองที่กำลังใช้งานอยู่ได้")
+        if target_user not in users_map:
+            return _error_response(404, "not_found", f"ไม่พบผู้ใช้ '{target_user}'")
+        del users_map[target_user]
+        if config_path is not None and config_path.is_file():
+            cfg_obj = load_config(config_path)
+            cfg_obj.users = dict(users_map)
+            try:
+                save_config(cfg_obj, config_path)
+            except OSError:
+                pass
+        return _json_ok({"ok": True, "deleted": target_user})
+
+    async def api_admin_publish_channel(request: Request) -> Response:
+        actor, err = _require_admin(request)
+        if err is not None or actor is None:
+            return err or _forbid("Forbidden")
+        try:
+            body = await request.json()
+        except Exception:
+            return _error_response(400, "bad_request", "Invalid JSON payload")
+        app_name = str(body.get("app", "")).strip()
+        channel = str(body.get("channel", "")).strip()
+        version = str(body.get("version", "")).strip()
+        notes = str(body.get("notes", "")).strip()
+        rollback = bool(body.get("rollback", False))
+        if not app_name or channel not in VALID_CHANNELS or not version:
+            return _error_response(400, "bad_request", "กรุณาระบุ app, channel และ version ให้ครบถ้วน")
+
+        key_file = state.store_dir / ".keys" / "pipeline_ed25519.key"
+        priv_hex = key_file.read_text(encoding="utf-8").strip() if key_file.is_file() else None
+        try:
+            ch_file = publish_channel(
+                store_dir=state.store_dir,
+                app_name=app_name,
+                channel=channel,
+                version=version,
+                published_by=actor.username,
+                notes=notes or f"ประกาศผ่าน Hub Admin โดย {actor.username}",
+                rollback=rollback,
+                signing_key_hex=priv_hex,
+                key_id="cira-pipeline-2026",
+            )
+            state.refresh()
+        except ReleaseHubError as exc:
+            return _error_response(400, "publish_failed", str(exc))
+        return _json_ok({"ok": True, "channel": channel, "version": version, "file": str(ch_file)})
+
+    async def api_admin_settings(request: Request) -> Response:
+        _, err = _require_admin(request)
+        if err is not None:
+            return err
+        if request.method == "GET":
+            return _json_ok(
+                {
+                    "silent_after_days": state.silent_after_days,
+                    "ingest_interval_sec": state.ingest_interval_sec,
+                    "store": str(state.store_dir),
+                }
+            )
+        try:
+            body = await request.json()
+        except Exception:
+            return _error_response(400, "bad_request", "Invalid JSON payload")
+        if "silent_after_days" in body:
+            state.silent_after_days = max(1, int(body["silent_after_days"]))
+        if "ingest_interval_sec" in body:
+            state.ingest_interval_sec = max(5.0, float(body["ingest_interval_sec"]))
+        if config_path is not None and config_path.is_file():
+            cfg_obj = load_config(config_path)
+            cfg_obj.silent_after_days = state.silent_after_days
+            cfg_obj.ingest_interval_sec = state.ingest_interval_sec
+            try:
+                save_config(cfg_obj, config_path)
+            except OSError:
+                pass
+        return _json_ok(
+            {
+                "ok": True,
+                "silent_after_days": state.silent_after_days,
+                "ingest_interval_sec": state.ingest_interval_sec,
+            }
+        )
+
+    async def api_admin_rescan(request: Request) -> Response:
+        _, err = _require_admin(request)
+        if err is not None:
+            return err
+        summary = state.refresh()
+        return _json_ok({"ok": True, "summary": summary})
 
     async def api_health(_request: Request) -> Response:
         with state.lock:
@@ -282,6 +563,9 @@ def create_hub_app(
             return _json_ok({"apps": apps_list}, stale=not reachable)
 
     async def api_overview(request: Request) -> Response:
+        user = _current_user(request)
+        if not user.has_permission("overview"):
+            return _forbid("บทบาทของคุณไม่มีสิทธิ์ดูภาพรวมจุดติดตั้ง")
         app_name = request.path_params["app"]
         with state.lock:
             state.refresh()
@@ -293,6 +577,18 @@ def create_hub_app(
                         503, "store_unreachable", "Release Store is unreachable", stale=True
                     )
                 return _error_response(404, "not_found", f"application '{app_name}' not found")
+
+            visible_sites = [s for s in overview["sites"] if user.can_access_site(s["site"])]
+            counts = {
+                "total": len(visible_sites),
+                "current": 0,
+                "update_available": 0,
+                "restart_required": 0,
+                "failed": 0,
+                "silent": 0,
+            }
+            for s in visible_sites:
+                counts[s["status"]] = counts.get(s["status"], 0) + 1
 
             # Strip extended fields not in overview item contract while keeping drift flag
             slim_sites = [
@@ -306,12 +602,12 @@ def create_hub_app(
                     "owner": s["owner"],
                     "has_drift": bool(s["drift"]),
                 }
-                for s in overview["sites"]
+                for s in visible_sites
             ]
             return _json_ok(
                 {
                     "generated_at": overview["generated_at"],
-                    "counts": overview["counts"],
+                    "counts": counts,
                     "channels": overview["channels"],
                     "sites": slim_sites,
                 },
@@ -319,8 +615,11 @@ def create_hub_app(
             )
 
     async def api_site_detail(request: Request) -> Response:
+        user = _current_user(request)
         app_name = request.path_params["app"]
         site_id = request.path_params["site"]
+        if not user.has_permission("sites") or not user.can_access_site(site_id):
+            return _forbid(f"บทบาทของคุณไม่มีสิทธิ์ดูข้อมูลจุดติดตั้ง '{site_id}'")
         with state.lock:
             state.refresh()
             reachable = _is_store_reachable(state.conn)
@@ -346,12 +645,15 @@ def create_hub_app(
             return _json_ok(detail, stale=not reachable)
 
     async def api_site_events(request: Request) -> Response:
+        user = _current_user(request)
+        site_id = request.path_params["site"]
+        if not user.has_permission("sites") or not user.can_access_site(site_id):
+            return _forbid(f"บทบาทของคุณไม่มีสิทธิ์ดูประวัติจุดติดตั้ง '{site_id}'")
         pag = _parse_pagination(request)
         if isinstance(pag, JSONResponse):
             return pag
         limit, offset = pag
         app_name = request.path_params["app"]
-        site_id = request.path_params["site"]
 
         with state.lock:
             state.refresh()
@@ -376,6 +678,9 @@ def create_hub_app(
             return _json_ok({"events": items, "next_cursor": next_cursor}, stale=not reachable)
 
     async def api_app_events(request: Request) -> Response:
+        user = _current_user(request)
+        if not user.has_permission("events"):
+            return _forbid("บทบาทของคุณไม่มีสิทธิ์ดูประวัติเหตุการณ์ทั้งหมด")
         pag = _parse_pagination(request)
         if isinstance(pag, JSONResponse):
             return pag
@@ -384,6 +689,10 @@ def create_hub_app(
 
         clauses = ["app = ?"]
         params: list[Any] = [app_name]
+        if user.sites:
+            placeholders = ",".join("?" for _ in user.sites)
+            clauses.append(f"site IN ({placeholders})")
+            params.extend(user.sites)
 
         for col, q_param in (
             ("site", "site"),
@@ -421,6 +730,8 @@ def create_hub_app(
             return _json_ok({"events": items, "next_cursor": next_cursor}, stale=not reachable)
 
     async def api_releases(request: Request) -> Response:
+        if not _current_user(request).has_permission("releases"):
+            return _forbid("บทบาทของคุณไม่มีสิทธิ์ดูรายการรุ่นทั้งหมด")
         app_name = request.path_params["app"]
         with state.lock:
             state.refresh()
@@ -473,6 +784,8 @@ def create_hub_app(
             return _json_ok({"releases": out_list}, stale=not reachable)
 
     async def api_release_detail(request: Request) -> Response:
+        if not _current_user(request).has_permission("releases"):
+            return _forbid("บทบาทของคุณไม่มีสิทธิ์ดูรายละเอียดรุ่น")
         app_name = request.path_params["app"]
         version = request.path_params["version"]
         with state.lock:
@@ -517,6 +830,8 @@ def create_hub_app(
             return _json_ok(manifest, stale=not reachable)
 
     async def api_models(request: Request) -> Response:
+        if not _current_user(request).has_permission("models"):
+            return _forbid("บทบาทของคุณไม่มีสิทธิ์ดูทะเบียน Model และ Dataset")
         app_name = request.path_params["app"]
         with state.lock:
             state.refresh()
@@ -569,6 +884,8 @@ def create_hub_app(
             return _json_ok({"models": models_out}, stale=not reachable)
 
     async def api_model_detail(request: Request) -> Response:
+        if not _current_user(request).has_permission("models"):
+            return _forbid("บทบาทของคุณไม่มีสิทธิ์ดูรายละเอียด Model Card")
         app_name = request.path_params["app"]
         m_name = request.path_params["name"]
         m_ver = request.path_params["version"]
@@ -644,6 +961,16 @@ def create_hub_app(
 
     routes = [
         Route("/api/health", api_health, methods=["GET"]),
+        Route("/api/me", api_me, methods=["GET"]),
+        Route("/api/me/profile", api_me_profile, methods=["POST"]),
+        Route("/api/admin/sites", api_admin_sites_upsert, methods=["POST"]),
+        Route("/api/admin/sites/{app}/{site}", api_admin_sites_delete, methods=["DELETE"]),
+        Route("/api/admin/users", api_admin_users_list, methods=["GET"]),
+        Route("/api/admin/users", api_admin_users_upsert, methods=["POST"]),
+        Route("/api/admin/users/{username}", api_admin_users_delete, methods=["DELETE"]),
+        Route("/api/admin/channels/publish", api_admin_publish_channel, methods=["POST"]),
+        Route("/api/admin/settings", api_admin_settings, methods=["GET", "POST"]),
+        Route("/api/admin/rescan", api_admin_rescan, methods=["POST"]),
         Route("/api/apps", api_apps, methods=["GET"]),
         Route("/api/apps/{app}/overview", api_overview, methods=["GET"]),
         Route("/api/apps/{app}/sites/{site}", api_site_detail, methods=["GET"]),
@@ -661,38 +988,47 @@ def create_hub_app(
         Route("/models", serve_spa, methods=["GET"]),
         Route("/models/{name}/{version}", serve_spa, methods=["GET"]),
         Route("/events", serve_spa, methods=["GET"]),
+        Route("/admin", serve_spa, methods=["GET"]),
     ]
 
     starlette_app = Starlette(routes=routes, lifespan=lifespan)
 
     # Outermost ASGI guard: enforce GET-only across ALL paths (FR-H6 / TC-H06)
-    # and optional HTTP Basic login for every path except /api/health.
-    users_map = dict(auth_users or {})
-
-    def _authorized(scope: Any) -> bool:
+    # and optional HTTP Basic login + RBAC user attachment for every path except /api/health.
+    def _authenticate(scope: Any) -> UserAccount | None:
         if not users_map or scope.get("path") == "/api/health":
-            return True
+            return anon_admin
         for k, v in scope.get("headers", []):
             if k.lower() != b"authorization":
                 continue
             raw = v.decode("latin-1")
             if not raw.lower().startswith("basic "):
-                return False
+                return None
             try:
                 decoded = base64.b64decode(raw[6:].strip()).decode("utf-8")
             except (ValueError, UnicodeDecodeError):
-                return False
-            user, _, pwd = decoded.partition(":")
-            stored = users_map.get(user)
-            return bool(stored) and verify_password(pwd, stored)
-        return False
+                return None
+            uname, _, pwd = decoded.partition(":")
+            account = users_map.get(uname)
+            if account and verify_password(pwd, account.password_hash):
+                return account
+            return None
+        return None
 
     class ReadOnlyGuardMiddleware:
         def __init__(self, inner_app: Any) -> None:
             self.inner = inner_app
 
         async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
-            if scope["type"] == "http" and scope["method"] not in {"GET", "HEAD"}:
+            req_path = str(scope.get("path", ""))
+            is_admin_write = enable_admin_actions and (
+                req_path.startswith("/api/admin/") or req_path == "/api/me/profile"
+            )
+            if (
+                scope["type"] == "http"
+                and scope["method"] not in {"GET", "HEAD"}
+                and not is_admin_write
+            ):
                 resp = _error_response(
                     405,
                     "method_not_allowed",
@@ -701,11 +1037,14 @@ def create_hub_app(
                 resp.headers["Allow"] = "GET"
                 await resp(scope, receive, send)
                 return
-            if scope["type"] == "http" and not _authorized(scope):
-                resp = _error_response(401, "unauthorized", "Login required")
-                resp.headers["WWW-Authenticate"] = 'Basic realm="Release Hub", charset="UTF-8"'
-                await resp(scope, receive, send)
-                return
+            if scope["type"] == "http":
+                authed = _authenticate(scope)
+                if authed is None:
+                    resp = _error_response(401, "unauthorized", "Login required")
+                    resp.headers["WWW-Authenticate"] = 'Basic realm="Release Hub", charset="UTF-8"'
+                    await resp(scope, receive, send)
+                    return
+                scope["hub_user"] = authed
             await self.inner(scope, receive, send)
 
     guarded: Any = ReadOnlyGuardMiddleware(starlette_app)
